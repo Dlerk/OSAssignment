@@ -1,0 +1,367 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false }
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{../logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 7 :  Web服务器的内存管理}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today               \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+\begin{problem}
+查询tcmalloc相关材料，写出其组织和管理内存的结构，并说明其为什么在多线程环境下管理内存（分配
+和释放内存）的效率比ptmalloc高？
+\end{problem}
+
+\subsubsection{ptmalloc}
+ptmalloc 是基于 glibc 实现的内存分配器，它是一个标准实现，所以兼容性较好。 pt 表示 per thread 的意思。当然 ptmalloc
+确实在多线程的性能优化上下了很多功夫。 由于过于考虑性能问题，多线程之间内存无法实现共享，只能每个线程都独立使用各自的内存，所以在内存开销上是有很大浪费的。
+
+ptmalloc的内存组织:
+\begin{enumerate}
+    \item 内存分配单位为chunk
+    \item 小于64B的chunk放在fast bin中
+    \item 64 - 512B放在small bin中
+    \item 512B - 128KB放large bin中
+    \item 大于128KB不进行缓存
+    \item 合并后的chunk放在unsorted bin中
+\end{enumerate}
+
+ptmalloc的分配流程:
+\begin{center}
+    fast bin —> small bins —> unsorted bin —> large bin —> top chunk —> 增加top chunk(sbrk/mmap)或者mmaped chunk
+\end{center}
+
+ptmalloc没有线程级缓存，每个线程进行内存分配和释放时，需要对分配区进行加锁。 ptmalloc的优点为它是一个标准实现，所以兼容性较好。
+
+ptmalloc有以下缺点:
+\begin{enumerate}
+    \item 管理长周期内存时，会导致内存爆增，因为与top chunk 相邻的 chunk 不能释放，top chunk 以下的 chunk 都无法释放
+    \item 内存不能从一个分配区移动到另一个分配区， 就是说如果多线程使用内存不均衡，容易导致内存的浪费
+    \item 如果线程数量过多时，内存分配和释放时加锁的代价上升，导致效率低下
+    \item 每个chunk需要8B的额外空间，空间浪费大
+\end{enumerate}
+
+综上，ptmalloc不适合多线程场景和需要申请长周期内存，只适合线程数较少和申请短周期内存的场景。
+
+\subsubsection{tcmalloc}
+tcmalloc 出身于 Google，全称是 thread-caching malloc，所以 tcmalloc 最大的特点是带有线程缓存，
+tcmalloc 非常出名，目前在 Chrome、Safari 等知名产品中都有所应有。 tcmalloc
+为每个线程分配了一个局部缓存，对于小对象的分配，可以直接由线程局部缓存来完成， 对于大对象的分配场景，tcmalloc
+尝试采用自旋锁来减少多线程的锁竞争问题。
+
+tcmalloc的内存组织:
+\begin{enumerate}
+    \item 内存有三层缓存：PageHeap、CentralCache和ThreadCache
+    \item 0 - 256KB小对象放在中央缓存和线程缓存中，分为84个不同大小类别，中央缓存多个线程共享，线程级缓存每个线程私有
+    \item 256KB - 1MB的中对象和1MB以上大对象放在PageHeap，每个page大小为8KB
+\end{enumerate}
+
+tcmalloc的分配流程:
+\begin{enumerate}
+    \item 小对象：ThreadCache —> CentralCache —> PageHeap —> 内核
+    \item 中对象和大对象：PageHeap —> 内核
+\end{enumerate}
+
+tcmalloc每个线程拥有线程级缓存，当进行小对象分配和释放时，不用加锁处理。 因此tcmalloc有以下优点:
+\begin{enumerate}
+    \item 在多线程场景下，小对象内存申请和释放是无锁的，效率很高，中对象和大对象申请使用自旋锁
+    \item ThreadCache会阶段性的回收内存到CentralCache里，解决了ptmalloc2中分配区之间不能迁移的问题
+    \item 占用更少的额外空间。例如，分配N个8字节对象可能要使用大约8N * 1.01字节的空间，即，多用百分之一的空间
+\end{enumerate}
+
+tcmalloc有以下缺点:
+\begin{enumerate}
+    \item 对齐操作比PTmalloc多浪费一些内存，有点空间换时间
+    \item 如果多个线程频繁分配大对象，对自旋锁的竞争会很激烈
+\end{enumerate}
+
+综上，tcmalloc更适合多线程的场景。
+
+%
+
+\section{题目2}
+\begin{problem}
+根据上面对Nginx中内存池的描述，实现与此描述类似的内存池（可以参考Nginx相关源代码）。注意此
+内存池要支持内存对齐和多线程。
+\end{problem}
+
+详见附录:代码清单。
+
+\section{题目3}
+\begin{problem}
+设计测试代码，在不同内存申请和释放情况下，对比malloc/free和内存池的内存申请和释放效率。（比
+如，连续分配300000个小内存，两种方法所需要的时间；连续分配和释放300000个不同大小的内存，
+malloc/free函数所消耗时间，以及内存池完成连续分配300000个不同大小的内存和⼀次释放这些内存所消耗的
+时间；…）
+\end{problem}
+
+在Linux系统中，一页的大小为4096Bytes。
+在test1中，固定分配内存的大小为32，得到如图所示的结果。
+\lstset{language=C}
+\begin{lstlisting}[caption={test1}]
+void test1()
+{
+    struct timeval start_time, end_time;
+    srand((unsigned int)time(NULL));
+    gettimeofday(&start_time, NULL);
+    for (int i = 0; i < 300000; i++)
+    {
+        int size = 32;
+        char* ch = (char*)malloc(size);
+        // free(ch);
+    }
+    gettimeofday(&end_time, NULL);
+    printf("The malloc/free run time is : %.3fms\n",
+           (end_time.tv_sec - start_time.tv_sec) * 1000 +
+               (end_time.tv_usec - start_time.tv_usec) * 0.001);
+    // pool test
+    mem_pool_t* pool = creat_pool(4096);
+    gettimeofday(&start_time, NULL);
+    for (int i = 0; i < 300000; i++)
+    {
+        int size = 32;
+        char* ch = (char*)pool_palloc(pool, size);
+    }
+    gettimeofday(&end_time, NULL);
+    destory_pool(pool);
+    printf("The pool run time is : %.3fms\n",
+           (end_time.tv_sec - start_time.tv_sec) * 1000 +
+               (end_time.tv_usec - start_time.tv_usec) * 0.001);
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./res1.png}
+    \caption{分配300k个小内存结果}
+\end{figure}
+
+在test2中，令每次分配内存的大小范围为[1,INTMAX]，得到如图所示的结果。
+\lstset{language=C}
+\begin{lstlisting}[caption={test2}]
+void test2()
+{
+    struct timeval start_time, end_time;
+    int s[300000];
+    ...
+    for (int i = 0; i < 300000; i++){
+        s[i] = rand() % (INT_MAX - 1) + 1;
+        char* ch = (char*)malloc(s[i]);
+        free(ch);
+    }
+    ...
+    // pool test
+    for (int i = 0; i < 300000; i++){
+        char* ch = (char*)pool_palloc(pool, s[i]);
+    }
+    ...
+}
+\end{lstlisting}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./res2.png}
+    \caption{分配和释放300k个不同大小的内存结果}
+\end{figure}
+
+在test1中，对于小内存的分配，内存池对malloc/free操作的优化在毫秒级别。
+在test2中，对于不定规模内存的分配与释放，内存池明显优于malloc/free操作，性能提升了接近3倍。
+从结果可以发现，对于相同规模的内存分配任务时，所分配内存的规模越大、越不定，内存池的效率越优于malloc/free操作。
+
+\section{题目4}
+\begin{problem}
+通过指定数量的线程或任务共享一个内存池的方式，来修改前⾯Web服务器中申请和释放内存的代码。
+每个任务都从指定的内存池申请内存。当使用一个内存池的任务全部完成后，才释放这个内存池。例如，指定k
+个任务共享一个内存池，当服务器中存在10k个任务时，服务器就会创建10个内存池。当内存池中k个任务完成
+后，这个内存池就是被释放。
+\end{problem}
+
+使用线程池模型为基础。构造一个线程池链表，当用户访问时，新的任务根据其hit分配到对应的内存池。
+为了实现内存池与任务的互相映射，需要构造结构体\textbf{mpool\_list}，作为内存池链表。
+
+\lstset{language=C}
+\begin{lstlisting}
+typedef struct mpool_list
+{
+    int key;    /* 内存池标识符 */
+    int status[MEM_POOL_TASK_NUM];  /* 内存池中任务状态 */
+    mem_pool_t* mp; /* 内存池 */
+    struct mpool_list* next;    /* 下一个链表节点 */
+} mpool_list;
+\end{lstlisting}
+
+首先，为了使得内存池能够接收到任务完毕的状态，因此需要在web处理函数的末尾更新对应的内存池链表节点的状态。
+\lstset{language=C}
+\begin{lstlisting}[caption={}]
+void* web()
+{
+    ...
+    // 通知内存池任务完成
+    mpool_list* p = mpools;
+    while (p)
+    {
+        int key = hit / MEM_POOL_TASK_NUM;
+        if (p->key == key)
+        {
+            // 标记内存池中的此任务完成
+            p->status[hit % MEM_POOL_TASK_NUM] = True;
+            break;
+        }
+        p = p->next;
+    }
+    ...
+}
+\end{lstlisting}
+
+每当新的请求被接受时，先释放已经全部任务已经运行完毕的内存池。
+\lstset{language=C}
+\begin{lstlisting}
+    ...
+    mpool_list* p = mpools;
+    mpool_list* q = mpools;   // 前一个节点
+    while (p)
+    {
+        int free_flag = True;
+        for (int i = 0; i < MEM_POOL_TASK_NUM; i++){
+            if (p->status[i] == False)
+            {
+                free_flag = False;
+                break;
+            }
+        }
+        if (free_flag){
+            // p为首节点则重置首节点
+            if (p == mpools)
+            {
+                mpools = create_mpool_node();
+                q = mpools;
+            }
+            q->next = p->next;
+            destory_pool(p->mp);
+            free(p);
+        }
+        q = q->next;
+        if (q != NULL){
+            p = q->next;
+        }else{
+            p = NULL;
+        }
+    }
+    ...
+\end{lstlisting}
+
+在释放完冗余的内存池后，将生成的任务关联到对应的内存池。
+假设\textbf{MEM\_POOL\_TASK\_NUM}为内存池中最大共享任务的数量，则映射规则为:
+\begin{center}
+    key = hit / MEM\_POOL\_TASK\_NUM
+\end{center}
+
+\lstset{language=C}
+\begin{lstlisting}
+    ...
+    int key = hit / MEM_POOL_TASK_NUM;
+    if (key == p->key)
+    {
+        webparam* param = (webparam*)pool_palloc(p->mp, sizeof(webparam));
+        param->fd = socketfd;
+        param->hit = hit;
+
+        task* new_request = (task*)pool_palloc(p->mp, sizeof(struct task));
+        new_request->arg = param;
+        new_request->function = &web;
+        new_request->next = NULL;
+
+        add_task_to_threadpool(pool, new_request);
+        flag = False;
+        break;
+    }
+    ...
+\end{lstlisting}
+
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=\linewidth]{}
+% \end{figure}
+
+\clearpage
+
+
+% \newpage
+
+\begin{appendices}
+    \renewcommand{\thesection}{\Alph{section}}
+    \section{附录:代码清单}
+    \lstinputlisting[
+        language = C
+    ]{./os_pool.h}
+\end{appendices}
+
+\end{document}

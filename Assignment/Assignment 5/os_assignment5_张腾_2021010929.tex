@@ -1,0 +1,91 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,}
+
+\title{\textbf{Operating System Assignment}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.5}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    Consider a paging system with the page table stored in memory.
+    \begin{enumerate}
+        \item If a memory reference takes 50 nanoseconds, how long does a paged memory reference take?
+        \item If we add TLBs, and 75 percent of all page-table references are 
+            found in the TLBs, what is the effective memory reference time? 
+            (Assume that finding a page-table entry in the TLBs takes 2 
+            nanoseconds, if the entry is present.)
+    \end{enumerate}
+\end{problem}
+
+\begin{solution}
+
+\begin{enumerate}
+    \item Each memory access need two memory reference in paging system, one access to page table, other to access memoery
+        so a paged memory reference take $2 × 50 = 100 ns$.
+    \item $effective-memory-access-time = 0.75 × 202ns + 0.25 × 200ns × 2 = 251.5ns$
+\end{enumerate}
+
+
+\end{solution}
+
+%
+\begin{problem}
+    The BTV operating system has a 21-bit virtual address, yet on 
+    certain embedded devices, it has only a 16-bit physical address. It 
+    also has a 2-KB page size. How many entries are there in each of 
+    the following?
+    \begin{enumerate}
+        \item A conventional, single-level page table.
+        \item An inverted page table.
+    \end{enumerate}
+\end{problem}
+
+\begin{solution}
+
+\begin{enumerate}
+    \item $\frac{2^{21}}{2×1024} = 2^{10} = 1024$
+    \item $\frac{2^{16}}{2×1024} = 2^{5} = 32$
+\end{enumerate}
+
+\end{solution}
+
+%
+\begin{problem}
+    Consider the following segment table.What are the physical addresses for the following logical addresses?
+    \begin{enumerate}
+        \item 0, 30
+        \item 1, 20
+        \item 2, 0
+        \item 3, 400
+        \item 4, 96
+    \end{enumerate}
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./p3.png}
+    \caption{segment table}
+\end{figure}
+
+\begin{solution}
+\begin{enumerate}
+    \item logical-address = 219 + 30 = 249
+    \item 20 > 14, boundary crossing error
+    \item logical-address = 90 + 0 = 90
+    \item logical-address = 1327 + 400 = 1727
+    \item 96 >= 96, boundary crossing error
+\end{enumerate}
+\end{solution}
+
+\end{document}

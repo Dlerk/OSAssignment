@@ -1,0 +1,346 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 5 : Web服务器的业务分割模型}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & \today \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+\begin{problem}
+    实现上述的业务分割模型的Web服务程序。
+\end{problem}
+
+业务分割模型架构将原\textbf{web()}函数按照功能分割成了三个子服务:
+\begin{enumerate}
+    \item read\_msg() : 该模块负责接受并解析客户端请求，将解析到的文件请求信息传递至filename\_queue队列。
+    \item read\_file() : 该模块从filename\_queue队列获取用户请求的文件信息，随后对服务端上的文件内容读取，将读取的内容信息传递至msg\_queue队列。
+    \item send\_msg() : 该模块从msg\_queue队列获取用户请求文件的实际内容，通过建立的socket管道返回给用户。
+\end{enumerate}
+
+将\textbf{web()}函数拆分成对应的三个子函数，子函数之间各自向下一级传递。在main函数中，调用read\_msg服务。
+为每个服务各自创建对应的线程池，即可实现业务分割。
+
+\subsection{read\_msg}
+
+\lstset{language=C}
+\begin{lstlisting}[caption={read\_msg()}]
+void* read_msg(void* arg)
+{
+    webparam* param = (webparam*)arg;
+    int buflen;
+    long i, ret, len;
+    char* fstr;
+
+    /*---------- 读socket开始 ----------*/
+    ret = read(param->fd, param->buffer,
+                BUFSIZE); /* Read the client's request message from the
+                            connection channel */
+    if (ret == 0 || ret == -1)
+    {
+        logger(FORBIDDEN, "failed to read browser request", "",
+                param->fd); /* If reading the client's message fails, send an
+                        HTTP error response message to the client */
+    }
+    if (ret > 0 && ret < BUFSIZE) /* Set the valid string, i.e., terminate the
+                                        string with a null character */
+        param->buffer[ret] = 0;
+    else
+        param->buffer[0] = 0;
+    for (i = 0; i < ret;
+            i++) /* Remove "CR" and "LF" characters from the message string */
+        if (param->buffer[i] == '\r' || param->buffer[i] == '\n')
+            param->buffer[i] = '*';
+
+    logger(LOG, "request", param->buffer, param->hit);
+
+    /* Check if the client's HTTP request message is of GET type; if not,
+        * provide an appropriate response message */
+    if (strncmp(param->buffer, "GET ", 4) && strncmp(param->buffer, "get ", 4))
+    {
+        logger(FORBIDDEN, "Only simple GET operation supported", param->buffer,
+                param->fd);
+    }
+    for (i = 4; i < BUFSIZE; i++)
+    { /* Null terminate after the second space to ignore extra information */
+        if (param->buffer[i] == ' ')
+        { /* The string is "GET URL " + lots of other stuff */
+            param->buffer[i] = 0;
+            break;
+        }
+    }
+    for (int j = 0; j < i - 1;
+            j++) /* Check the path in the message, and disallow any occurrence of
+                    "." in the path */
+        if (param->buffer[j] == '.' && param->buffer[j + 1] == '.')
+        {
+            logger(FORBIDDEN, "Parent directory (..) path names not supported",
+                    param->buffer, param->fd);
+        }
+    if (!strncmp(&param->buffer[0], "GET /\0", 6)
+        || !strncmp(&param->buffer[0], "get /\0",
+                    6)) /* If the request message does not contain a valid file
+                    name, use the default file name "index.html" */
+        (void)strcpy(param->buffer, "GET /index.html");
+
+    /* Check if the requested file type is supported by this server based on the
+        * predefined file types in the "extensions" array */
+    buflen = strlen(param->buffer);
+    fstr = (char*)0;
+    for (i = 0; extensions[i].ext != 0; i++)
+    {
+        len = strlen(extensions[i].ext);
+        if (!strncmp(&param->buffer[buflen - len], extensions[i].ext, len))
+        {
+            fstr = extensions[i].filetype;
+            break;
+        }
+    }
+    if (fstr == 0)
+        logger(FORBIDDEN, "file extension type not supported", param->buffer,
+                param->fd);
+    /*---------- 读socket结束 ----------*/
+    /* 将消息发送到filename队列 */
+    param->fstr = fstr;
+    param->ret = ret;
+
+    task* __file_task = (task*)malloc(sizeof(struct task));
+    __file_task->arg = param;
+    __file_task->function = &read_file;
+    __file_task->next = NULL;
+    add_task_to_threadpool(read_file_pool, __file_task);
+}
+\end{lstlisting}
+
+\subsection{read\_file}
+
+\lstset{language=C}
+\begin{lstlisting}[caption={read\_file()}]
+void* read_file(void* arg)
+{
+    webparam* param = (webparam*)arg;
+    int file_fd;
+    long len;
+
+    if ((file_fd = open(&param->buffer[5], O_RDONLY)) == -1)
+    { /* Open the specified file name */
+        logger(NOTFOUND, "failed to open file", &param->buffer[5], param->fd);
+    }
+    logger(LOG, "SEND", &param->buffer[5], param->hit);
+    len = (long)lseek(file_fd, (off_t)0,
+                        SEEK_END); /* Get the file length using lseek */
+    (void)lseek(
+        file_fd, (off_t)0,
+        SEEK_SET); /* Set the file pointer to the beginning of the file */
+    (void)sprintf(
+        param->buffer,
+        "HTTP/1.1 200 OK\nServer: nweb/%d.0\nContent-Length: %ld\nConnection: "
+        "close\nContent-Type: %s\n\n",
+        VERSION, len, param->fstr); /* Header + a blank line */
+    logger(LOG, "Header", param->buffer, param->hit);
+    (void)write(param->fd, param->buffer, strlen(param->buffer));
+    /* 将消息发送至msg队列 */
+    param->len = len;
+    param->file_fd = file_fd;
+
+    task* __msg_task = (task*)malloc(sizeof(struct task));
+    __msg_task->arg = param;
+    __msg_task->function = &send_msg;
+    __msg_task->next = NULL;
+    add_task_to_threadpool(send_msg_pool, __msg_task);
+}
+\end{lstlisting}
+
+
+\subsection{send\_msg}
+\lstset{language=C}
+\begin{lstlisting}[caption={send\_msg()}]
+void* send_msg(void* arg)
+{
+    webparam* param = (webparam*)arg;
+    /* Continuously read the file content and send it to the client through the
+        * socket channel */
+    while ((param->ret = read(param->file_fd, param->buffer, BUFSIZE)) > 0)
+    {
+        (void)write(param->fd, param->buffer, param->ret);
+    }
+    sleep(1); /* The purpose of sleep is to prevent the socket channel from
+                    closing before the message is sent */
+    close(param->fd);
+    free(param);
+}
+\end{lstlisting}
+
+
+\section{题目2}
+\begin{problem}
+    在程序里面设置性能监测代码，通过定时打印这些性能参数，能够分析此Web服务程
+    序的运行状态。例如，线程池中线程平均活跃时间及其阻塞时间，线程最高活跃数量、最低活
+    跃数量、平均活跃数量；消息队列中消息的长度等。除此以外还可以利用相关系统命令来监测
+    系统的I/O、内存、CPU等设备性能。
+\end{problem}
+
+
+\begin{solution}
+    详见下列图示。
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{./ft10.png}
+    \caption{线程池大小10-参数}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{./ftld10.png}
+    \caption{线程池大小10-负载}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{./ft250.png}
+    \caption{线程池大小250-参数}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{./ftld250.png}
+    \caption{线程池大小250-负载}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{./ft500.png}
+    \caption{线程池大小500-参数}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{./ftld500.png}
+    \caption{线程池大小500-负载}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{./ft1000.png}
+    \caption{线程池大小1000-参数}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{./ftld1000.png}
+    \caption{线程池大小1000-负载}
+\end{figure}
+\clearpage
+
+\section{题目3}
+\begin{problem}
+    通过上述的性能参数和系统命令，对Web服务程序进行逻辑分析，发现当前程序存在性
+    能瓶颈的原因。进而通过控制各个线程池中的线程数量和消息队列长度，来改善此程序的性能。
+\end{problem}
+
+\begin{solution}
+    与线程池相比，业务分割模型的性能明显增强。根据上述测试数据可知，目前限制webserver的性能瓶颈有以下两点：
+    \begin{enumerate}
+        \item 线程的阻塞时间远远多于活跃时间，这意味着在线程池中的线程大多数时间处于不工作状态，浪费了系统资源。
+        \item read\_msg和read\_file服务的活跃线程数量和线程平均活跃时间远小于send\_msg服务
+        \item 随着线程池规模的增大，线程的平均阻塞时间变得更长
+    \end{enumerate}
+
+    线程的阻塞时间远远多于活跃时间，这意味着在线程池中的线程大多数时间处于不工作状态，浪费了系统资源。
+    通过优化线程工作算法，调整线程池规模，令线程池中的线程在大多数情况下处于工作状态，可以减少不必要的资源开支。
+
+    对于read\_msg和read\_file服务的活跃线程数量和线程平均活跃时间远小于send\_msg服务，可以考虑调整前两者的线程池大小，而增大后者的线程池大小。
+    根据统计数据可以得知，read\_msg和read\_file服务需求的资源远远少于send\_msg服务，通过分配合适的资源比例，可以进一步优化web服务器的性能。
+
+    随着线程池规模的增大，线程的平均阻塞时间变得更长。
+    通过通过调整线程池的大小，根据可能的并发规模寻找合适的线程数量，可以优化掉不工作的线程，使得大多数线程在访问时间内都处于工作状态。
+
+\end{solution}
+
+\newpage
+
+\begin{appendices}
+    \renewcommand{\thesection}{\Alph{section}}
+    \section{附录:代码清单}
+\lstinputlisting[
+    language = C
+]{./webserver.c}
+\end{appendices}
+
+\end{document}

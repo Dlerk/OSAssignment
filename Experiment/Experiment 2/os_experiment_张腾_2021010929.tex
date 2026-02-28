@@ -1,0 +1,257 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false } 
+    
+    \renewcommand{\abstractname}{\Large\textbf{摘要}}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Experiment 2}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today               \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{Experiment Task}
+
+An interesting way of calculating π is to use a technique known as Monte Carlo,
+which involves randomization. This technique works as follows: Suppose you have
+a circle inscribed within a square, as shown in Figure 1. (Assume that the
+radius of this circle is 1.) First, generate a series of random points as
+simple (x, y) coordinates. These points must fall within the Cartesian
+coordinates that bound the square. Of the total number of random points that
+are generated, some will occur within the circle. Next, estimate π by
+performing the following calculation:
+
+\begin{center}
+    $\pi=4*(number of points in circle)/(total number of points)$
+\end{center}
+
+Write a multithreaded version of this algorithm. Create several threads, each
+of which generates random points and determines if the points fall within the
+circle. Each thread will have to update the global count of all points that
+fall within the circle. Once all the threads have exited, the parent thread
+will calculate and output the estimated value of π. Protect against race
+conditions on updates to the shared global variable using mutex locks or
+semaphores. It is worth experimenting with the number of random points
+generated. As a general rule, the greater the number of points, the closer the
+approximation to π.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{p1.png}
+\end{figure}
+
+\clearpage
+
+\section{Monte Carlo Method}
+
+\subsection{Introduction}
+Monte Carlo methods, or Monte Carlo experiments, are a broad class of
+computational algorithms that rely on repeated random sampling to obtain
+numerical results. The underlying concept is to use randomness to solve
+problems that might be deterministic in principle. They are often used in
+physical and mathematical problems and are most useful when it is difficult or
+impossible to use other approaches. Monte Carlo methods are mainly used in
+three problem classes:[1] optimization, numerical integration, and generating
+draws from a probability distribution.
+
+\subsection{Overview}
+
+Monte Carlo methods vary, but tend to follow a particular pattern:
+\begin{enumerate}
+    \item Define a domain of possible inputs
+    \item Generate inputs randomly from a probability distribution over the domain
+    \item Perform a deterministic computation on the inputs
+    \item Aggregate the results
+\end{enumerate}
+
+%
+
+\section{Algorithm Implementation}
+
+According to the requirements of the task, a multithreaded version of Monte
+Carlo Method need be implemented. In linux, include the \textbf{<pthread.h>} to
+write a multithread program.
+
+\subsection{Main Function}
+In \textbf{main()} function, its work is creating threads repeatly until the
+calculated points reach total num. Afterwards, calculate the estimated value of
+$\pi$ using \textit{Monte Carlo Method}, an output the result.
+
+\lstset{language=C}
+\begin{lstlisting}[caption={main()}]
+    ...
+    // create thread until end
+    for (int i = 1;; i++) {
+        pthread_t sthread;
+        pthread_create(&sthread, &attr, &run, NULL);
+
+        if (cnt >= total) {
+            break;
+        }
+    }
+    // calculate pi
+    double pi = (double)valid_point / (double)total * 4;
+    ...
+\end{lstlisting}
+
+\subsection{In Threads}
+For each thread, they need to calculate a group of points of the total points,
+an then add the valid points into the gobal vaild count value.
+
+Because all thread will write back the result of vaild points, so synchronous
+is important. In the code, a mutex \textbf{pthread\_mutex\_t \textit{mux}} is used to
+protecting the global variable.
+
+The loop body is the critical section of \textbf{run()}.
+Loop will repeat the fetch random point and check vaild operation, 
+until the count of fetched points larger than the total.
+At each loop end, release the mutex.
+
+\clearpage
+
+\lstset{language=C}
+\begin{lstlisting}[caption={run()}]
+void* run(void* args)
+{
+    thread_cnt++;
+    // init
+    double x, y;
+    srand(time(NULL));
+
+    // get the random point
+    while (1) {
+        /* critical section */
+        // get mutex
+        pthread_mutex_lock(&mux);
+        if (cnt >= total) {
+            break;
+        }
+
+        // get random
+        x = __random();
+        y = __random();
+
+        // check vaild
+        double len2 = x * x + y * y;
+        if (len2 <= RADIUS * RADIUS) {
+            valid_point++;
+        }
+
+        // unlock
+        cnt++;
+        pthread_mutex_unlock(&mux);
+    }
+    return (void*)0;
+}
+\end{lstlisting}
+
+%
+
+\section{Conclusion}
+
+    Using multithreaded version will increase the speed of calculating.
+    As the result, the more the total points quantity, the closer the result is to pi,
+    and more threads will be created.
+
+    But as the scale increases, the time consumption also increases significantly.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res_1K.png}
+    \caption{Total 1,000}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res_1M.png}
+    \caption{Total 1,000,000}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res_1G.png}
+    \caption{Total 1,000,000,000}
+\end{figure}
+
+
+\clearpage
+
+% \lstset{language=C}
+% \begin{lstlisting} 
+% // 这里是代码
+% \end{lstlisting}
+
+\newpage
+
+\begin{thebibliography}{99}
+    \bibitem{a}Wikipedia. \emph{Monte Carlo method}[EB/OL]. (2023-11-18)[2023-11-26]. https://en.wikipedia.org/wiki/Monte\_Carlo\_method.
+    \bibitem{b}知乎. \emph{Linux系统编程-(pthread)线程创建与使用}[EB/OL]. (2022-01-22)[2023-11-26]. https://zhuanlan.zhihu.com/p/460649039.
+\end{thebibliography}
+
+\newpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{附录标题}
+%     这里是附录.
+% \end{appendices}
+
+\end{document}

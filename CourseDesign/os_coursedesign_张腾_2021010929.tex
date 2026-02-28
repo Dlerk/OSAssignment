@@ -1,0 +1,123 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{../logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab : }
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & \today \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+
+\begin{problem}
+   
+\end{problem}
+
+\begin{solution}
+    
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{}
+\end{figure}
+
+\newpage
+% \lstset{language=C}
+% \begin{lstlisting}[caption={}]
+    
+% \end{lstlisting}
+
+% \begin{thebibliography}{99}
+%     \bibitem{a}作者. \emph{文献}[M]. 地点:出版社,年份.
+%     \bibitem{b}作者. \emph{文献}[M]. 地点:出版社,年份.
+% \end{thebibliography}
+
+% \newpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{附录标题}
+%     这里是附录.
+% \lstinputlisting[
+%     language = C
+% ]{./webserver.c}
+% \end{appendices}
+
+\end{document}

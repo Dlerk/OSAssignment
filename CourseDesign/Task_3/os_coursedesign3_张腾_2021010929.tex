@@ -1,0 +1,163 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\lstset{
+    basicstyle=\small\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.1em,xrightmargin=0.1em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false }
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 3 : Web服务器多线程模型}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today               \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+
+\begin{problem}
+将上述多线程Web服务器与实验2中多进程模型的Web服务器性能进行对比，说明它俩各具有
+什么优缺点。具体对比的指标包括如下:
+\begin{enumerate}
+    \item 使用http\_load命令来测试这两个模型下Web服务器的性能指标。并根据这些测试指标对比，分析
+          为什么这两种模型会产生不同的性能结果？
+    \item  对这两个模型中的socket数据读取、发送、网页文件读取和日志文件写入四个I/O操作分别计时，
+          并打印出每个进程或线程处理各项I/O计时的平均时间。
+    \item 根据上面的计时数据结果，分析并说明哪些多进程模型和多线程模型中哪些I/O操作是最消耗时间
+          的？。
+    \item 思考一下，怎么修改线程模型，才能提高线程的并发性能？
+\end{enumerate}
+\end{problem}
+
+\begin{solution}
+
+    \begin{enumerate}
+        \item 相比多进程模型而言，多线程的性能远优于多进程模型。相比进程而言，线程是更小的执行单位，并且共用内存。
+              对多线程模型，CPU的执行时间的空闲更小，线程的创建和销毁都更快。
+        \item 通过信号量来进行互斥，可以得出各项分别的计时。运行结果见下图。
+        \item 根据结果，无论是在多线程模型中还是多进程模型中，读写socket的操作占据了较大的开销。
+        \item \begin{enumerate}
+            \item 使用线程池管理线程的分配，避免频繁地创建和销毁线程的开销。
+            \item 减少锁和互斥的使用，降低线程阻塞。
+            \item 优化socket读写的算法和数据结构，减少处理事件。
+        \end{enumerate}
+    \end{enumerate}
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{load_mutiprocesses.png}
+    \caption{多进程实现}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{load_mutithreads.png}
+    \caption{多线程实现}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{res_mutiprocesses.png}
+    \caption{多进程实现开销}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{res_mutithreads.png}
+    \caption{多线程实现开销}
+\end{figure}
+
+\clearpage
+
+\section{题目2}
+
+\begin{problem}
+调整http\_load命令参数，增加其并发访问线程数量，会发现随着并发访问数量在达到一定
+数量后，再增多会导致多线程Web服务进程的性能出现下降的现象。试分析产生上述现象的原因是
+什么？
+\end{problem}
+
+\begin{solution}
+    \begin{enumerate}
+        \item \textbf{资源竞争}：当并发访问数量增加时，各个线程会对信号量进行竞争，从而大部分线程处于堵塞状态，产生额外的等待开支。
+        \item \textbf{上下文切换开销}：当并发访问数量增加时，操作系统需要在不同的线程之间进行上下文切换。这可能会导致额外的开销，从而导致性能下降。
+        \item \textbf{内存限制}：当并发访问数量增加时，较多线程的创建会挤占父进程的内存，从而导致内存拥挤，产生性能降低。
+        \item \textbf{网络带宽限制}：当并发访问数量增加时，服务器的网络带宽可能会成为限制响应速度的瓶颈，从而导致性能下降。
+    \end{enumerate}
+\end{solution}
+
+\newpage
+
+\begin{appendices}
+    \renewcommand{\thesection}{\Alph{section}}
+    \section{附录:代码清单}
+
+    \lstinputlisting[
+        language = C
+    ]{./webserver.c}
+\end{appendices}
+
+\end{document}

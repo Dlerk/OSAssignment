@@ -1,0 +1,94 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,}
+
+\title{\textbf{Operating System Assignment 1}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.2}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    Including the initial parent process, how many processes are 
+    created by the program shown in Figure 1?
+
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p1.png}
+    \caption{Figure 1}
+\end{figure}
+    
+
+\begin{solution}
+   Total of 8 processes are created by the program, including the parent process.
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{ans1.png}
+    \caption{Answer 1}
+\end{figure}
+
+\clearpage
+
+\begin{problem}
+    Using the program shown in Figure 2, identify the values of pid at
+    lines A, B, C, and D. (Assume that the actual pids of the parent and
+    child are 2600 and 2603, respectively.)
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p2.png}
+    \caption{Figure 2}
+\end{figure}
+
+\begin{solution}
+    A=0, B=2603.Both A and B is in the child process.
+    A=pid=fork()'s return value for child=0.
+    B=pid1=getpid()=child's pid=2603.\par
+    C=2603, D=2600.Both C and D is in the parent process.
+    C=pid=fork()'s return value for parent=pid of child=2603.
+    D=pid1=getpid()=pid of parent=2600.
+ \end{solution}
+
+ \clearpage
+
+ \begin{problem}
+    Using the program shown in Figure 3, explain what the output will
+    be at lines X and Y.
+ \end{problem}
+ 
+ \begin{figure}[htbp]
+     \centering
+     \includegraphics[width=0.7\linewidth]{p3.png}
+     \caption{Figure 3}
+ \end{figure}
+
+ \begin{solution}
+    The \textit{nums} will have a copy in child process, 
+    the change in child process will not affet parent.\par 
+    When child terminated, the elements in \textit{nums} is \{0,-1,-4,-9,-16\}.
+    So line X will print:
+    \begin{center}
+        \textit{CHILD: 0 CHILD: -1 CHILD: -4 CHILD: -9 CHILD: -16 }
+    \end{center}
+    And the parent will print:
+    \begin{center}
+        \textit{CHILD: 0 CHILD: 1 CHILD: 2 CHILD: 3 CHILD: 4 }
+    \end{center}
+
+ \end{solution}
+
+\end{document}

@@ -1,0 +1,426 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 4 : Web服务器的线程池模型}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & \today \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+
+\begin{problem}
+    添补相应的程序代码到上面函数中“……”位置处。
+\end{problem}
+    
+    \subsection{destory\_thread\_pool函数}
+        第一处需补全的代码位于\textbf{destory\_thread\_pool()}函数中，需要完成等待全部任务执行完毕与释放线程池内存两个功能。
+
+        进入销毁函数后，线程池的\textbf{is\_alive}属性应最先被置为False，表示线程池已经失效，各个隶属线程不应再接收任何任务。
+        随后，等待线程池的任务队列清空，各工作线程执行完当前工作后再进行内存释放与销毁工作。
+
+        释放内存时，应释放线程池的所有动态分配内存的属性，以避免内存泄漏产生。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={destory\_thread\_pool()}]
+    /*销毁线程池*/
+    void destory_threadpool(threadpool* pool)
+    {
+        // 等待任务队列中所有任务执行完毕
+        pool->is_alive = False;
+        wait_threadpool(pool);
+
+        // 销毁线程数组
+        free(pool->threads);
+        // 销毁任务队列
+        destory_taskqueue(pool->queue);
+        // 销毁互斥量和条件变量
+        pthread_mutex_destroy(&pool->thcount_lock);
+        pthread_cond_destroy(&pool->threads_all_idle);
+        // 释放线程池
+        free(pool);
+    }
+\end{lstlisting}
+
+    \subsection{thread\_do函数}
+        第二处需补全的代码位于\textbf{thread\_do()}函数中，需要完成初始化线程后的计数、线程的运行与阻塞、线程任务执行完成后的更新，以及线程的退出与销毁。
+
+        对于已创建线程计数，由于线程之间共享线程池资源，因此对线程计数的修改位于临界区，因此需要使用互斥量进行同步处理。
+
+        在循环运行时，线程在任务队列中无任务时阻塞，在获得任务时执行任务。
+        在检测任务队列中是否有任务时，由于对线程池的读写位于临界区，因此需要使用互斥量进行同步。任务队列为空时，线程需要释放互斥量来等待任务产生。
+        使用任务队列状态属性的条件变量，可以使得当有任务进入任务队列时将任务发布给线程。线程接收到条件变量的信号，开始竞争任务。获得任务优先权的线程则转为工作线程，执行任务。
+
+        对工作线程的计数同样需要更新线程池的属性，因此需要使用互斥量进行同步。线程的任务执行完成时，回归阻塞状态，减少工作线程的计数。随后进入下一代循环，等待获得新的任务。
+
+        当线程池销毁时，is\_alive参数为False，隶属于线程池的线程将全部退出。在退出前，需要将线程池的线程计数减少，这同样需要使用互斥量进行同步。
+        随后，使用线程池的线程销毁条件变量\textbf{threads\_all\_idle}通知线程池当前线程已销毁。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={thread\_do()}]
+    /*线程运行的逻辑函数*/
+void* thread_do(void* arg)
+{
+    // 还原pthread
+    struct thread* pthread = (struct thread*)arg;
+
+    // 设置线程名字
+    char thread_name[THREAD_NAME_SIZE] = { 0 };
+    sprintf(thread_name, "thread-pool-%d", pthread->id);
+    prctl(PR_SET_NAME, thread_name);
+
+    // 获取线程池
+    threadpool* pool = pthread->pool;
+
+    // 线程池初始化时，计数已创建的线程
+    pthread_mutex_lock(&pool->thcount_lock);
+    pool->num_threads++;
+    pthread_mutex_unlock(&pool->thcount_lock);
+
+    // 线程运行
+    while (pool->is_alive)
+    {
+        // 任务队列中无任务则堵塞
+        pthread_mutex_lock(&pool->queue->has_jobs->mutex);
+        while (pool->queue->has_jobs->status == False)
+        {
+            pthread_cond_wait(&pool->queue->has_jobs->cond,
+                            &pool->queue->has_jobs->mutex);
+        }
+        pthread_mutex_unlock(&pool->queue->has_jobs->mutex);
+
+        // 线程执行工作
+        if (pool->is_alive)
+        {
+            // 从任务队列队首提取任务并执行
+            void (*func)(void*);
+            void* arg;
+            task* curtask = take_taskqueue(pool->queue);
+            if (curtask != NULL)
+            {
+                // 工作线程计数增加
+                pthread_mutex_lock(&pool->thcount_lock);
+                pool->num_working++;
+                pthread_mutex_unlock(&pool->thcount_lock);
+                func = curtask->function;
+                arg = curtask->arg;
+                // 执行任务;
+                func(arg);
+                // 释放任务;
+                free(curtask);
+                // 任务执行完毕
+                pthread_mutex_lock(&pool->thcount_lock);
+                pool->num_working--;
+                pthread_mutex_unlock(&pool->thcount_lock);
+            }
+        }
+    }
+
+    // 线程退出
+    pthread_mutex_lock(&pool->thcount_lock);
+    pool->num_threads--;
+    pthread_mutex_unlock(&pool->thcount_lock);
+    // 通知线程销毁
+    pthread_cond_signal(&pool->threads_all_idle);
+}
+\end{lstlisting}
+
+\section{题目2}
+\begin{problem}
+    完成函数push\_taskqueue，take\_taskqueue，init\_taskqueue和destory\_taskqueue。
+\end{problem}
+
+    \subsection{push\_taskqueue}
+
+    push\_taskqueue接受两个参数，队列taskqueue* queue, 与要加入的任务task* task。
+    任务队列为线程池的元素，对其操作位于临界区，因此将新任务push到队列中的操作应使用互斥量进行同步。
+    在向任务队列中加入了新任务之后，需要将“有任务”状态提交给任务队列，修改任务队列的状态属性的status为True。由于任务队列涉及到多线程同时访问，因此同样需要使用互斥量进行同步。
+
+    在任务加入并提交完毕之后，函数最后需要做的工作是将通过条件变量，将任务发布给所有等待中的线程。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={push\_taskqueue()}]
+void push_taskqueue(taskqueue* queue, task* task)
+{
+    // 将新任务加入任务队列队尾
+    pthread_mutex_lock(&queue->mutex);
+    if (queue->len == 0) // 任务队列为空，队首队尾均设为task
+    {
+        queue->rear = task;
+        queue->front = queue->rear;
+    } else // 任务队列不为空，将task后缀到队尾
+    {
+        queue->rear->next = task;
+        queue->rear = queue->rear->next;
+    }
+    queue->len++;
+    pthread_mutex_unlock(&queue->mutex);
+
+    // 向任务队列提交任务
+    pthread_mutex_lock(&queue->has_jobs->mutex);
+    queue->has_jobs->status = True;
+    pthread_mutex_unlock(&queue->has_jobs->mutex);
+
+    // 发布任务
+    pthread_cond_signal(&queue->has_jobs->cond);
+}
+\end{lstlisting}
+
+    \subsection{take\_taskqueue}
+
+        take\_taskqueue函数将队首元素弹出，返回给其调用者。在执行弹出操作前，应先检查队列是否为空。
+        若队列不为空，则取队首任务并弹出，随后将紧挨其后的任务作为新的队首。涉及对任务队列的读写，故需要使用互斥量进行同步。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={take\_taskqueue()}]
+task* take_taskqueue(taskqueue* queue)
+{
+    // 判断队列是否为空
+    pthread_mutex_lock(&queue->mutex);
+    if (queue->len == 0)
+    {
+        error("![ERROR] take_taskqueue() : taskqueue is empty!\n");
+        pthread_mutex_unlock(&queue->mutex);
+        return NULL;
+    }
+
+    // 取队首任务
+    task* curtask = queue->front;
+    // 更新队列
+    queue->front = queue->front->next;
+    queue->len--;
+    // 队列为空则更新状态
+    if (queue->len == 0)
+    {
+        queue->has_jobs->status = False;
+    }
+    pthread_mutex_unlock(&queue->mutex);
+
+    return curtask;
+}
+\end{lstlisting}
+
+    \subsection{init\_taskqueue}
+    
+    init\_taskqueue函数执行对任务队列的初始化。需要初始化其所有属性和元素。
+    
+\lstset{language=C}
+\begin{lstlisting}[caption={init\_taskqueue()}]
+taskqueue* init_taskqueue()
+{
+    // 初始化queue
+    taskqueue* queue = (taskqueue*)malloc(sizeof(struct taskqueue));
+
+    queue->len = 0;
+    queue->front = NULL;
+    queue->rear = NULL;
+
+    // 初始化has_jobs
+    queue->has_jobs = (staconv*)malloc(sizeof(struct staconv));
+    queue->has_jobs->status = False;
+
+    pthread_mutex_init(&queue->has_jobs->mutex, NULL);
+    pthread_cond_init(&queue->has_jobs->cond, NULL);
+
+    pthread_mutex_init(&queue->mutex, NULL);
+    return queue;
+}
+\end{lstlisting}
+
+    \subsection{destory\_taskqueue}
+
+    destory\_taskqueue负责销毁任务队列。销毁前，应先检查任务队列为空，随后再执行销毁，避免可能存在的内存泄漏。
+    检查操作需要进行同步，但销毁过程不需要进行同步，原因是队列销毁后一切对任务队列的操作都将不被允许。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={destory\_taskqueue()}]
+void destory_taskqueue(taskqueue* queue)
+{
+    // 任务队列销毁时，所有任务应均执行完毕，任务队列为空
+    // 检查是否正确调用
+    pthread_mutex_lock(&queue->mutex);
+    if (queue->len != 0)
+    {
+        error("![ERROR] destory_taskqueue() : taskqueue not empty!\n");
+        return;
+    }
+    pthread_mutex_unlock(&queue->mutex);
+
+    // 销毁任务队列
+    pthread_mutex_destroy(&queue->has_jobs->mutex);
+    pthread_cond_destroy(&queue->has_jobs->cond);
+    free(queue->has_jobs);
+
+    pthread_mutex_destroy(&queue->mutex);
+    free(queue);
+}
+\end{lstlisting}
+
+
+\section{题目3}
+\begin{problem}
+    添加必要的程序代码，以最终完成线程池。
+\end{problem}
+
+\begin{solution}
+    详见附录A:代码清单。
+\end{solution}
+
+\section{题目4}
+\begin{problem}
+    利用实现的线程池，替换实验3中Web服务的多线程模型。
+\end{problem}
+
+\begin{solution}
+    将main()函数中的for循环修改为下列代码即可。
+\end{solution}
+
+\lstset{language=C}
+\begin{lstlisting}[caption={}]
+/* fork child to process the client */
+for (hit = 1;; hit++) {
+    length = sizeof(cli_addr);
+    
+    if ((socketfd = accept(listenfd, (struct sockaddr*)&cli_addr, &length)) < 0)
+    {
+        logger(ERROR, "system call", "accept", 0);
+    }
+
+    printf("hit:%d\n", hit);
+    webparam* param = malloc(sizeof(webparam));
+    param->fd = socketfd;
+    param->hit = hit;
+
+    task* new_request = (task*)malloc(sizeof(struct task));
+    new_request->arg= param;
+    new_request->function = &web;
+    new_request->next=NULL;
+
+    add_task_to_threadpool(pool, new_request);
+}
+\end{lstlisting}
+
+\section{题目5}
+\begin{problem}
+    调整线程池中线程个数参数，以达到Web服务并发性能最优。利用http\_load及其它性能参数，分析和对比多线程模型与线程池模型在Web服务进程中的优点和缺点。
+\end{problem}
+
+    分别将线程个数设置为10,250,500,1000进行测试。结果如图所示。
+    
+    根据结果，可发现参数\textbf{msecs/first-response}随着线程池的增大而明显降低。
+    根据以往实验结果，多线程模型和线程池模型都会随着线程数量的增多而产生性能衰减。
+    
+    但相比多线程模型，线程池模型省去了大量的线程创建和销毁时间，在面对高并发高规模的情况下，线程池模型的抗压能力更优。
+    但在并发量较低的情况下，大规模的线程池中可能大量的线程不会被使用到，从而造成了性能浪费，而劣于多线程模型。
+    
+    多线程模型和线程池模型二者各有优劣，在低并发低规模情境下多线程模型有更小的开支，
+    在高并发高规模的情境下线程池模型更加稳定与高效。
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{t10.png}
+        \caption{10线程线程池}
+    \end{figure}
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{t250.png}
+        \caption{250线程线程池}
+    \end{figure}
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{t500.png}
+        \caption{500线程线程池}
+    \end{figure}
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{t1000.png}
+        \caption{1000线程线程池}
+    \end{figure}
+
+\newpage
+
+\begin{appendices}
+    \renewcommand{\thesection}{\Alph{section}}
+    \section{附录:代码清单}
+    
+    \lstinputlisting[language = C,caption={thread\_pool.h}]{./thread_pool.h}
+
+\end{appendices}
+
+\end{document}

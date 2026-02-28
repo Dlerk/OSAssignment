@@ -1,0 +1,6 @@
+{
+    "files.associations": {
+        "*.config": "editorconfig",
+        "pthread.h": "c"
+    }
+}

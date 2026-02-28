@@ -1,0 +1,82 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,}
+
+\title{\textbf{Operating System Assignment 7}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.5}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    Suppose that a disk drive has 5000 cylinders, numbered 0 to 4999. 
+    The drive is currently serving a request at cylinder 2150, and the 
+    previous request was at cylinder 1805. The queue of pending 
+    requests, in FIFO order, is:
+    \begin{center}
+        2069, 1212, 2296, 2800, 544, 1618, 356, 1523, 4965, 3681
+    \end{center}
+    Starting from the current head position, what is the total distance 
+    (in cylinders) that the disk arm moves to satisfy all the pending 
+    requests for each of the following disk-scheduling algorithms?
+    \begin{enumerate}
+        \item FCFS
+        \item SSTF
+        \item SCAN
+        \item LOOK
+        \item C-SCAN
+        \item C-LOOK
+    \end{enumerate}
+\end{problem}
+
+\begin{solution}
+    The queue of request processing is following: 
+    \begin{enumerate}
+        \item FCFS: 1805, 2150, 2069, 1212, 2296, 2800, 544, 1618, 356, 1523, 4965, 3681 \\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 13,356
+        \item SSTF: 1805, 2150, 2069, 2296, 2800, 3681, 4965, 1618, 1523, 1212, 544, 356 \\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 7,931
+        \item SCAN: 1805, 2150, 2296, 2800, 3681, 4965, (4999), 2069, 1618, 1523, 1212, 544, 356\\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 7,837
+        \item LOOK: 1805, 2150, 2296, 2800, 3681, 4965, 2069, 1618, 1523, 1212, 544, 356\\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 7, 769
+        \item C-SCAN: 1805, 2150, 2296, 2800, 3681, 4965, (4999), (0), 356, 544, 1212, 1523, 1618, 2069\\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 10, 262
+        \item C-LOOK: 1805, 2150, 2296, 2800, 3681, 4965, 356, 544, 1212, 1523, 1618, 2069\\
+                The total distance = $\sum_{i=1}^{12} |a_{i+1}-a_i|$ = 9, 482
+    \end{enumerate}
+\end{solution}
+
+\begin{problem}
+    Describe some advantages and disadvantages of using SSDs as 
+    a caching tier and as a disk-drive replacement compared with using 
+    only magnetic disks.
+\end{problem}
+
+\begin{solution}
+    Advantages:
+    \begin{enumerate}
+        \item SSDs offer significantly faster read and write speeds compared to traditional magnetic disks. This leads to quicker data access and faster system responsiveness.
+        \item  SSDs are physically smaller and lighter than HDDs, making them ideal for systems with limited space or for mobile devices. This can be particularly important in modern, compact computing environments.
+        \item As SSDs do not have moving parts, they operate silently. This is in contrast to HDDs, which can produce noise due to the spinning platters and moving read/write heads.
+        \item  SSDs have no moving mechanical parts, which makes them more reliable and durable than HDDs. This absence of moving parts reduces the risk of mechanical failure and makes SSDs more resilient to physical shocks and vibrations.
+    \end{enumerate}
+
+    Disadvantages:
+    \begin{enumerate}
+        \item SSDs are generally more expensive per gigabyte of storage compared to HDDs. This cost factor can be a significant consideration, especially when dealing with large-scale storage requirements.
+        \item SSDs have a finite number of write cycles, and the NAND flash memory can wear out over time. While modern SSDs have technologies like wear leveling to mitigate this, it's still a consideration, particularly in high-write scenarios.
+    \end{enumerate}
+\end{solution}
+
+
+\end{document}

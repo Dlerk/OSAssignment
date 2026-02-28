@@ -1,0 +1,376 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{../logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 8 : Web服务器的文件系统}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & \today \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+
+\begin{problem}
+使用网络爬虫工具，下载足够多的网页及其图片文件，数据量在几十GB左右。
+\end{problem}
+
+略
+
+\section{题目2}
+
+\begin{problem}
+    设计并实现一个适合小文件存储和快速读取的本地文件系统WFS（Web File System），将题目1下载下来的文件内容存入到设计好的WFS中。为此文件系统设计相关索引结构（参考Hash、B+-tree等索引文件结构），能够根据文件名定位到文件时间存储的位置，并根据文件大小进行文件内容读取。当将此索引结构加载到内存后，读取文件仅需要进行一次I/O操作即可完成。常用的Linux文件系统经常需要三次I/O完成文件的读取，一次为读取目录结构数据到内存，一次为读取文件的inode节点到内存，最后根据inode加载信息在磁盘中读取文件内容。
+\end{problem}
+
+    根据TFS架构，WFS包含以下结构：
+    \begin{enumerate}
+        \item file\_system: 文件系统实例
+        \item fs\_sblock: 超级块，存储文件系统的索引表和物理块数目
+        \item fs\_index: 文件系统逻辑块索引表，采用哈希表实现
+        \item fs\_lblock: 逻辑块，对应逻辑意义的单个文件，存储文件的信息、指向的物理块和拓展块
+        \item fs\_pblock: 物理块，对应存储在磁盘上的实际存储文件
+        \item fs\_ext: 拓展块，与物理块类似，但存储的是文件的变动信息
+        \item fs\_fileinfo: 文件信息，存储文件id、文件大小、文件在物理块中的起始偏移以及创建/修改时间
+    \end{enumerate}
+
+\lstset{language=C}
+\begin{lstlisting}[caption={文件系统结构}]
+    typedef struct fs_fileinfo
+{
+    char* file_id;
+    int size;
+    int offset;
+    struct tm* modify_time;
+    struct tm* create_time;
+} fs_fileinfo_t;
+
+typedef struct fs_pblock
+{
+    char* pblock_id;
+    int end;
+    char* content;
+} fs_pblock_t;
+
+typedef struct fs_ext
+{
+    long ext_id;
+    int offset;
+    int size;
+    char* content;
+} fs_ext_t;
+
+typedef struct fs_lblock
+{
+    fs_fileinfo_t info;
+    fs_pblock_t* main;
+    fs_ext_t* ext__; /* ext list */
+    struct fs_lblock* next_block;
+} fs_lblock_t;
+
+typedef struct fs_index
+{
+    fs_lblock_t* table[__INDEX_SIZE];
+} fs_index_t;
+
+
+typedef struct fs_sblock
+{
+    fs_index_t index;
+    int pblock_num;
+} fs_sblock_t;
+
+typedef struct file_system
+{
+    fs_sblock_t super_block;
+} file_system_t;
+\end{lstlisting}
+
+    当文件系统启动时，读取超级块获得全部逻辑块的索引表和物理块的数目。
+    用户每写入一个新的文件，就创建一个逻辑块与该文件对应。
+    逻辑块与物理块是多对一的对应关系，当物理块的剩余空间不足以存储当前的逻辑块所属文件时，创建新的物理块链接至逻辑块。
+    更新文件时，并不修改main物理块，而是创建一个新的拓展块（ext），ext的大小取决于修改后文件的大小。
+    将更新的内容保存到ext块中，并在逻辑块中创建指向该ext的指针，并且保存ext修改的文件偏移范围。
+
+\section{题目3}
+
+\begin{problem}
+    设计并实现支持上述文件系统的API接口（读文件、写文件、删除文件）。这个接口能够支持多线程对同一个或多个文件的并发操作；能够提前预读或缓冲部分文件数据以加快文件读取速度。
+\end{problem}
+
+
+\lstset{language=C}
+\begin{lstlisting}[caption={读文件}]
+void* read_file(file_system_t* fs, const char* file_name)
+{
+    int idx = hash(file_name);
+    fs_lblock_t* file_lb = fs->super_block.index.table[idx];
+
+    // find target file's logic block
+
+    while (file_lb != NULL && strcmp(file_lb->info.file_id, file_name) != 0)
+    {
+        file_lb = file_lb->next_block;
+    }
+
+    if (file_lb == NULL)
+    {
+        return NULL;
+    }
+
+    // open physical block from disk
+    fs_pblock_t* file_pb = file_lb->main;
+
+    pthread_mutex_lock(&file_pb->rw_mux);
+
+    FILE* file = fopen(file_pb->pblock_id, "r");
+
+    // find the head of target file in physical block
+    int start = file_lb->info.offset;
+    int end = start + file_lb->info.size;
+
+    if (fseek(file, start, SEEK_SET) != 0)
+    {
+        perror("fseek 失败");
+        fclose(file);
+        return NULL;
+    }
+
+    // read file from physical block
+    if (file_pb->content != NULL)
+    {
+        return file_pb->content;
+    }
+    file_pb->content = (char*)malloc(file_lb->info.size + 1);
+    size_t bytes_read = fread(file_pb->content, 1, file_lb->info.size, file);
+    file_pb->content[bytes_read] = '\0';
+
+    fclose(file);
+    pthread_mutex_unlock(&file_pb->rw_mux);
+
+    return file_pb->content;
+}
+\end{lstlisting}
+
+\lstset{language=C}
+\begin{lstlisting}[caption={写文件}]
+int write_file(file_system_t* fs, const char* file_name, const char* content)
+{
+    // check exist
+    int idx = hash(file_name);
+    fs_lblock_t* file_lb = fs->super_block.index.table[idx];
+
+    // find target file's logic block
+    while (file_lb != NULL && strcmp(file_lb->info.file_id, file_name) != 0)
+    {
+        file_lb = file_lb->next_block;
+    }
+
+    if (file_lb == NULL)
+    {
+        file_lb = (fs_lblock_t*)malloc(sizeof(fs_lblock_t));
+        file_lb->ext__ = NULL;
+        file_lb->next_block = NULL;
+
+        time_t currentTime;
+        time(&currentTime);
+        struct tm* tms = localtime(&currentTime);
+        file_lb->info.create_time = tms;
+        file_lb->info.modify_time = tms;
+        file_lb->info.file_id = (char*)malloc(sizeof(file_name));
+        file_lb->info.size = sizeof(content);
+        strcpy(file_lb->info.file_id, file_name);
+
+        // link to physical block
+        file_lb->main = (fs_pblock_t*)malloc(sizeof(fs_pblock_t));
+        file_lb->main->content = NULL;
+        file_lb->main->pblock_id = (char*)malloc(__PBLOCK_NAME_MAX_LENGTH);
+        pthread_mutex_init(&file_lb->main->rw_mux);
+        sprintf(file_lb->main->pblock_id, "physical_block_%d", fs->super_block.pblock_num);
+
+        // link to table
+        fs_lblock_t* hook = fs->super_block.index.table[idx];
+        if (hook == NULL)
+        {
+            fs->super_block.index.table[idx] = file_lb;
+        }
+        else
+        {
+            while (hook->next_block != NULL)
+            {
+                hook = hook->next_block;
+            }
+            hook->next_block = file_lb;
+        }
+    }
+
+    // open physical block from disk
+    fs_pblock_t* file_pb = file_lb->main;
+    pthread_mutex_lock(&file_pb->rw_mux);
+
+    FILE* file = fopen(file_pb->pblock_id, "a");
+
+    // get size
+    long file_size = -1;
+    long cur_offset = ftell(file);   // 获取当前偏移位置
+    if (cur_offset == -1 || fseek(file, 0, SEEK_END) != 0)
+    {
+        return -1;
+    }
+    file_size = ftell(file);
+    file_pb->end = file_size;
+
+    if (fseek(file, cur_offset, SEEK_SET) != 0)
+    {
+        return -1;
+    }
+
+    // if file too large, create new physical block
+    if ((file_size + sizeof(content)) > __MAX_PSY_SIZE)
+    {
+        fclose(file);
+        sprintf(file_pb->pblock_id, "physical_block_%d", ++fs->super_block.pblock_num);
+        file = fopen(file_pb->pblock_id, "a");
+        file_pb->end = 0;
+    }
+
+    file_lb->info.offset = file_lb->main->end;
+    fseek(file, file_pb->end, SEEK_SET);
+
+    // write content
+    int bytes_write = fwrite(content, sizeof(content), 1, file);
+    file_pb->end += bytes_write;
+    fclose(file);
+
+    pthread_mutex_unlock(&file_pb->rw_mux);
+
+    return 0;
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./main.png}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./wri.png}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./res.png}
+\end{figure}
+
+\section{题目4}
+
+\begin{problem}
+    设计相关的测试方法和程序，以比较本地Linux文件系统和前面设计的文件系统在存储和读取上文件时的差别（特别要注意空间利用率和检索、读取文件速度之间的差别）。如果本地文件系统的数据检索和文件读取速度较慢，则分析导致速度慢的原因：是文件系统结构设计问题？还是算法问题？还是编程中的代码没有优化？在分析这些原因的过程中，要参考Linux文件系统中的相关设计思想和源代码。
+\end{problem}
+
+经过测试，发现在大规模读取时，本地linux文件系统更慢。
+在linux系统获取文件时，经常需要三次I/O完成文件的读取，⼀次为读取目录结构数据到内存；
+一次为读取文件的inode节点到内存；最后根据inode记载信息在磁盘中读取文件内容。
+而WFS仅需要一次I/O，这使得WFS相比linux本地文件系统少等待大量的I/O时间。
+
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=\linewidth]{}
+% \end{figure}
+
+\newpage
+% \lstset{language=C}
+% \begin{lstlisting}[caption={}]
+    
+% \end{lstlisting}
+
+% \begin{thebibliography}{99}
+%     \bibitem{a}作者. \emph{文献}[M]. 地点:出版社,年份.
+%     \bibitem{b}作者. \emph{文献}[M]. 地点:出版社,年份.
+% \end{thebibliography}
+
+% \newpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{附录标题}
+%     这里是附录.
+% \lstinputlisting[
+%     language = C
+% ]{./webserver.c}
+% \end{appendices}
+
+\end{document}

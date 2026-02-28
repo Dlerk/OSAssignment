@@ -1,0 +1,348 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Experiment 1}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & 2023/10/31 \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{Programming Projects 1}
+
+% Task 1
+
+\subsection{Task 1: Linux Kernel Modules}
+
+In Task 1, we need to create a kernel module and load/unload it to kernel.\\
+Important commands and functions:
+\begin{enumerate}
+    \item \textit{dmesg}
+    \item \textit{insmod}
+    \item \textit{rmmod}
+    \item \textit{module\_init()}
+    \item \textit{module\_exit()}
+\end{enumerate}
+
+I program a \textit{\textbf{hello.c}} which would print \textit{Hello World} when it loaded
+and print \textit{Goodbye World}  when it unloaded.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res1_1.png}
+    \caption{Result 1.1}
+\end{figure}
+
+
+% Task 2
+
+\subsection{Task 2: Kernel Data Structures}
+
+For Task 2, there are 2 sub-tasks:
+
+\begin{enumerate}
+    \item [] Sub-task 1: Create a birthday linked list
+    \item [] Sub-task 2: Delete the elements
+\end{enumerate}
+Important functions:
+\begin{enumerate}
+    \item \textit{kamlloc()}
+    \item \textit{kfree()}
+    \item \textit{INIT\_LIST\_HEAD()}
+    \item \textit{list\_add\_tail()}
+    \item \textit{list\_del()}
+    \item \textit{list\_for\_each\_entry()}
+    \item \textit{list\_for\_each\_entry\_safe}
+\end{enumerate}
+
+For sub-task 1, I use a \textbf{\textit{for}} loop to add 5 birthday elements to the list,
+and then use \textbf{\textit{list\_for\_each\_entry()}} to travel all entry in birthday\_list. 
+
+For sub-task 2, use \textbf{\textit{list\_for\_each\_entry\_safe()}} to travel all entry, 
+and for each loop, use \textbf{\textit{list\_del()}} and \textbf{\textit{kfree()}} to delete and release the memory of each entry.
+ 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res1_2.png}
+    \caption{Result 1.2}
+\end{figure}
+
+\newpage
+
+\lstset{language=C}
+\begin{lstlisting} 
+
+int simple_init(void) {
+  ...
+  printk(KERN_INFO "Starting traversing birthday_list.\n");
+  struct birthday *ptr;
+  list_for_each_entry(ptr, &birthday_list, list) {
+    printk(KERN_INFO "Birthday: (year=%d, month=%d, day=%d)\n", ptr->year,
+           ptr->month, ptr->day);
+  }
+  printk(KERN_INFO "Hello World!\n");
+  return 0;
+}
+void simple_exit(void) {
+  struct birthday *ptr, *next;
+  printk(KERN_INFO "Starting delete birthday_list...\n");
+  list_for_each_entry_safe(ptr, next, &birthday_list, list) {
+    list_del(&ptr->list);
+    kfree(ptr);
+  }
+  printk(KERN_INFO "All entry has been deleted.\n");
+  // list again to check
+  ptr = NULL;
+  list_for_each_entry(ptr, &birthday_list, list) {
+    printk(KERN_WARNING "Still have Birthday: (year=%d, month=%d, day=%d)\n",
+           ptr->year, ptr->month, ptr->day);
+  }
+  printk(KERN_INFO "Goodbye World.\n");
+}
+\end{lstlisting}
+
+\newpage
+
+\section{Programming Projects 2}
+
+% Project 1
+
+\subsection{Project 1: UNIX Shell and History Feature}
+
+\subsubsection*{Part I—Creating a Child Process} 
+
+In this part, we need to implement two function:
+\begin{enumerate}
+    \item First, read input command string and split it to args.
+    \item Second, execute the command in child process with \textbf{\textit{execvp()}}.
+\end{enumerate}
+
+For read command module, I create a function \textbf{\textit{get\_args\_with\_concurrent\_flag()}}.
+This function will split the input command string to args by \textbf{\textit{strtok()}}, store them into array \textit{args}.\par
+
+For execute command module, a function \textbf{\textit{exec\_command()}} is to \textbf{\textit{fork()}} a child Process
+and execute command through the type of command.
+
+Beacause \textbf{\textit{exec\_command()}} will not wait for the operating system execute the command terminated, 
+to avoid the next `osh>` print before the result of last command, I use \textbf{\textit{stop()}} to create 1s delay artificially.
+
+\subsubsection*{Part II—Creating a History Feature}
+
+To record the history, there are two struct needed: \textit{history\_table} and \textit{history\_entry}.
+\textit{history\_table} store the entries of history commands, 
+and \textit{history\_entry} store the information of the specific history command.
+
+I create three function to handle history operation:
+\begin{enumerate}
+    \item \textbf{\textit{record\_history()}}: Record the command into history table.
+    \item \textbf{\textit{show\_history()}}: Print history commands.
+    \item \textbf{\textit{back\_exec\_history()}}: Executing history command.
+\end{enumerate}
+
+I think this is the hardest part in this experiment.In programming and design the history-record-and-recall module, I meet
+many problems.\par
+The first is the implementaion of the history struct.At the beginning, I try to use a link list to represent the history\_entry, 
+so that I do not to care about the real size of the history.But after a while I changed my mind.In the assignment, we can know 
+that beacuse the `{!}{!}` command will access the recently command but the `!x`(which x is a number) will access any history command, 
+we need to implement a random-access struct rather than a unbounded struct.So at the last I choose the scrolling-array implementation, 
+and use a fixed pre-defined marco \textbf{MAX\_HISTORY} to limit the size of scroll array.\par
+The second keys is to modularize functions.In Part I, get args operation is int the main() function, 
+not separated into \textbf{\textit{get\_args\_with\_concurrent\_flag()}} at first.
+I modularize them, so that I can just pass the stirng of command and get args array and concurrent but do not to mind the specific implementation.
+I put the  \textbf{\textit{record\_history()}} after the command was gets(), as raw command string.
+When a '!' style command will access and execute it again, program just need fetch its raw string from history table, pass it into 
+\textbf{\textit{get\_args\_with\_concurrent\_flag()}} and then pass the return args array to the \textbf{\textit{exec\_command()}} to execute.
+
+Another problem is I found it that program must clean args by setting all elements to NULL, otherwise the \textbf{\textit{execvp()}} will read the 
+wrong memory data and failed.
+
+The Result is in Figure \textit{Result 2.1}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res2_1_1.png}
+    \caption{Result 2.1}
+\end{figure}
+
+\newpage
+
+\lstset{language=C}
+\begin{lstlisting} 
+    /**
+    * As the entry in history_table.Store the information of history command.
+    * @order: the order number of the history command
+    * @agrs: the command string
+    */
+    struct history_entry {
+        int order;
+        char* args;
+    };
+
+    /**
+    * The table store all history commands as history entries, implement with
+    * scrolling array.
+    * @head: the head of the entries
+    * @tail: the tail of the entries
+    * @entries: the scrolling array for storing history entry
+    */
+    struct history_table {
+        int head;
+        int tail;
+        struct history_entry entries[MAX_HISTORY];
+    };
+\end{lstlisting}
+
+% Project 2
+
+\subsection{Project 2: Linux Kernel Module for Listing Tasks}
+
+\subsubsection*{Part I—Iterating over Tasks Linearly}
+
+The task is design a kernel module that iterates through all tasks in the system using the \textbf{\textit{for\_each\_process()}} macro.\par
+
+Through create a \textbf{\textit{struct task\_struct *task}}, and pass \textbf{\textit{task}} as parameter for \textbf{\textit{for\ each\ process()}},
+and in \textbf{\textit{for\_each\_process()}}'s body we use \textbf{\textit{printk()}} to print the comm, name and \_\_state, we can get the list of processes.
+
+The Result is in Figure \textit{Result 2.2.1}.
+
+\lstset{language=C}
+\begin{lstlisting} 
+    for_each_process(task) {
+    printk(KERN_INFO "%32s\t%16d\t%16d\n", task->comm, task->pid, task->__state);
+    }
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res2_2_1.png}
+    \caption{Result 2.2.1}
+\end{figure}
+
+
+\subsubsection*{Part II—Iterating over Tasks with a Depth-First Search Tree}
+
+For this part, we still need to iterating over all tasks in the system, 
+but using a DFS tree, to implement output as \textbf{\textit{ps -eLf}} command in linux.
+
+By the textbook, we can know use \textbf{\textit{list\ for\ each()}} with a task\_struct and a list\_head,
+and use \textbf{\textit{list\_entry()}} to get the entries of the list.
+To get the informations of all of tasks, we need to use a DFS function.In the DFS, when we get a entry of the
+ parent, so it must a child of the parent task.So for the child, we pass it to the next DFS layer again.
+It means, when we get a child of parent task, we dfs it, and then print its  information, and repeat this process
+for its each child again. 
+
+The Result is in Figure \textit{Result 2.2.2}.It print some tasks not in \textit{Result 2.2.1}.\
+
+\lstset{language=C}
+\begin{lstlisting} 
+    void dfs_task(struct task_struct *parent){
+    struct list_head *list;
+    struct task_struct *child;
+    // print status
+    printk(KERN_INFO "%32s\t%16d\t%16d\n", parent->comm, parent->pid, parent->__state);
+    // dfs children
+    list_for_each(list, &parent->children){
+        child = list_entry(list, struct task_struct, sibling);
+        dfs_task(child);
+    }
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{res2_2_2.png}
+    \caption{Result 2.2.2}
+\end{figure}
+
+\clearpage
+
+\begin{thebibliography}{99}
+    \bibitem{a}CSDN:LoneHugo. \emph{Linux内核链表及list\_entry解析}[EB/OL]. (2018-01-07)[2023-10-31]. https://blog.csdn.net/Vince\_/article/details/78997743/.
+    \bibitem{b}The Linux Kernel documentation. \emph{核心API文档}[EB/OL].(2023-10-30)[2023-10-31].https://www.kernel.org/doc/html/latest/translations/zh\_CN/core-api/index.html.
+    \bibitem{c}CSDN:jst100. \emph{execvp()出错}[EB/OL]. (2019-09-30)[2023-10-31] .https://blog.csdn.net/jst100/article/details/101771492.
+    \bibitem{d}CSDN:leisure-ZL. \emph{C语言execvp()函数简述}[EB/OL]. (2021-04-09)[2023-10-31]. https://blog.csdn.net/z18223345669/article/details/115560156.
+    \bibitem{e}Runoobcom. \emph{C 标准库 - 参考手册}[EB/OL]. (2021-07-21)[2023-10-31]. https://www.runoob.com/cprogramming/c-standard-library.html.
+    \bibitem{f}CSDN:肯尼不思. \emph{Linux系统编程——延时函数}[EB/OL]. (2021-01-26)[2023-10-31]. https://blog.csdn.net/weixin\_40825989/article/details/113182353.
+    \bibitem{g}CSDN:HTmonster. \emph{linux内核task\_struct源码分析与解析(整合配图)}[EB/OL]. (2022-02-16)[2023-10-31]. https://blog.csdn.net/weixin\_38371073/article/details/114376410.
+    \bibitem{h}CSDN:猪哥-嵌入式. \emph{深入理解Linux内核之链表 list.h 功能实现原理、接口说明及示例代码}[EB/OL]. (2019-08-11)[2023-10-31]. https://blog.csdn.net/u012351051/article/details/99193521.
+    \bibitem{i}知乎:JustSong. \emph{【译】一个简单的 make \& makefile 教程}[EB/OL]. (2022-08-19)[2023-10-31]. https://zhuanlan.zhihu.com/p/92010728.
+\end{thebibliography}
+
+% \newpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{附录}
+%     这里是附录.
+% \end{appendices}
+
+\end{document}

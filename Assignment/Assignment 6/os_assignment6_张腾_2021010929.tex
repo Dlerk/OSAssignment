@@ -1,0 +1,78 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,}
+
+\title{\textbf{Operating System Assignment}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.5}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    Consider the following page reference string:
+    \begin{center}
+        7, 2, 3, 1, 2, 5, 3, 4, 6, 7, 7, 1, 0, 5, 4, 6, 2, 3, 0 , 1.
+    \end{center}
+    Assuming demand paging with three frames, how many page faults
+    would occur for the following replacement algorithms?
+\end{problem}
+
+\begin{solution}
+    
+    From the figure show, we can calculate the miss rate of each replacement algorithms.
+    \begin{enumerate}
+        \item LRU replacement: $page-fault \ rate = \frac{20-2}{20} = 0.9$
+        \item FIFO replacement: $page-fault \ rate = \frac{20-3}{20} = 0.85$
+        \item Optimal replacement: $page-fault \ rate = \frac{20-7}{20} = 0.65$
+    \end{enumerate}
+
+\end{solution}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{./LRU.png}
+    \caption{LRU replacement}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{./FIFO.png}
+    \caption{FIFO replacement}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{./OPT.png}
+    \caption{Optimal replacement}
+\end{figure}
+
+\clearpage
+
+\begin{problem}
+    Assume that we have a demand-paged memory. The page table is
+    held in registers. It takes 8 milliseconds to service a page fault if an
+    empty frame is available or if the replaced page is not modified and 20
+    milliseconds if the replaced page is modified. Memory-access time is
+    100 nanoseconds.
+
+    Assume that the page to be replaced is modified 70 percent of the
+    time. What is the maximum acceptable page-fault rate for an effective
+    access time of no more than 200 nanoseconds?
+\end{problem}
+
+\begin{solution}
+    Assume the page-fault rate is x.
+    \begin{center}
+        $ (1-x) \times 100ns + 0.3x \times ( 100ns + 8 \times 10^3 ns + 100ns ) + 0.7x \times ( 100ns + 20 \times 10^3 ns + 100ns )  \leq 200 $
+    \end{center}
+    So $x \leq 0.00061$, the maximum page-fault rate is 0.00061.
+\end{solution}
+
+\end{document}

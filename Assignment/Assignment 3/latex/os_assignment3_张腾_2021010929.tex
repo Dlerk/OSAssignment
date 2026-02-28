@@ -1,0 +1,254 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\title{\textbf{Operating System Assignment}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.5}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    The first known correct software solution to the critical-section 
+    problem for two processes was developed by Dekker. The two  
+    processes, P0 and P1, share the following variables in Figure 1.1.
+
+    The structure of process Pi (i == 0 or 1) is shown as follows. The 
+    other process is Pj (j == 1 or 0). Prove that the algorithm satisfies 
+    all three requirements for the critical-section problem.
+
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p1_1.png}
+    \caption{Figure 1.1}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p1_2.png}
+    \caption{Figure 1.2}
+\end{figure}
+
+
+
+\begin{solution}
+    1. Mutual Exclusion: 
+        Before Pi enter the critical section, it would wwait for the \textit{turn} to itself.
+        After Pi exit the critical section, the \textit{turn} would be return to Pj.
+        Hence, the flag changed only occur when the turn belong to a process itself, implement Mutual Exclusion.
+    
+    2. Progress: 
+        After Pi exit the critical section, the \textit{turn} would be return to Pj.
+        If Pi want to enter critical section again, it must wait for the Pj release the \textit{turn}.
+        So choosing Pj to enter the critical section will not be delayed, implement Progress.
+    
+    3. Bounded Waiting: 
+    The process of each entry into the critical area of this algorithm is determined by \textit{turn}, 
+    and \textit{turn} will return it every time it exits the critical area. 
+    Therefore, Pi and Pj will take turns obtaining turn's permission without infinite waiting.
+\end{solution}
+
+\clearpage
+
+\begin{problem}
+    Use semaphores to solve the second readers-writers problem 
+    (writer-preference), which requires that, once writer is ready, it 
+    performs the write as soon as possible.
+\end{problem}
+
+\begin{solution}
+    The problem requires that once a writer is ready, it performs the write as soon as possible. 
+    This means that once a writer is waiting to access the object, no new readers may start reading.
+
+    A possible solution to the problem:
+\lstset{language=C}
+\begin{lstlisting} 
+    semaphore wrt = 1;
+    semaphore mutex = 1;
+    int read_count = 0;
+
+    writer() {
+        wait(wrt);
+        // perform the write
+        signal(wrt);
+    }
+
+    reader() {
+        wait(mutex);
+        read_count++;
+        if (read_count == 1) {
+            wait(wrt);
+        }
+        signal(mutex);
+        // perform the read
+        wait(mutex);
+        read_count--;
+        if (read_count == 0) {
+            signal(wrt);
+        }
+        signal(mutex);
+    }
+\end{lstlisting}
+
+In the above solution, 
+\textit{\textbf{wrt}} is a semaphore that ensures that only one writer can access the shared resource at a time. 
+\textit{\textbf{mutex}} is a semaphore that ensures that multiple readers can access the shared resource simultaneously. 
+\textit{\textbf{read\_count}} is a counter that keeps track of the number of readers accessing the shared resource.
+
+When a writer wants to access the shared resource, it first waits on the \textit{\textbf{wrt}} semaphore. 
+Once it has acquired the semaphore, it performs the write and then signals the semaphore to release it.
+
+When a reader wants to access the shared resource, it first waits on the \textit{\textbf{mutex}} semaphore.
+ It then increments the \textit{\textbf{read\_count}} variable to indicate that it is accessing the shared resource. 
+ If it is the first reader to access the shared resource, 
+ it waits on the \textit{\textbf{wrt}} semaphore to ensure that no writers are currently accessing the shared resource. 
+ Once it has acquired the \textit{\textbf{wrt}} semaphore, it signals the \textit{\textbf{mutex}} semaphore to allow other readers to access the shared resource.
+After performing the read, it waits on the \textit{\textbf{mutex}} semaphore again to decrement the \textit{\textbf{read\_count}} variable. 
+If it is the last reader to access the shared resource, it signals the \textit{\textbf{wrt}} semaphore to allow writers to access the shared resource.
+
+\end{solution}
+
+\clearpage
+
+\begin{problem}
+    Write a monitor to solve the consumer-producer problem. The 
+    basic program structure is shown as follows.
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p3.png}
+    \caption{Figure 3}
+\end{figure}
+
+\begin{solution}
+
+    The implementation uses a mutex and two condition variables to synchronize access to the buffer. 
+    The empty condition variable is used to signal when the buffer is \textit{empty} and the full condition variable is used to signal 
+    when the buffer is \textit{full}. The mutex is used to protect the shared variables and ensure mutual exclusion.
+
+    \lstset{language=C}
+\begin{lstlisting} 
+    #include <stdio.h>
+    #include <stdlib.h>
+    #include <pthread.h>
+    
+    #define BUFFER_SIZE 10
+    
+    typedef struct {
+        int in, out, count;
+        int buffer[BUFFER_SIZE];
+        pthread_mutex_t mutex;
+        pthread_cond_t empty, full;
+    } Monitor;
+    
+    void put(Monitor *m, int item) {
+        pthread_mutex_lock(&m->mutex);
+        while (m->count == BUFFER_SIZE) {
+            pthread_cond_wait(&m->full, &m->mutex);
+        }
+        m->buffer[m->in] = item;
+        m->in = (m->in + 1) % BUFFER_SIZE;
+        m->count++;
+        pthread_cond_signal(&m->empty);
+        pthread_mutex_unlock(&m->mutex);
+    }
+    
+    int get(Monitor *m) {
+        int item;
+        pthread_mutex_lock(&m->mutex);
+        while (m->count == 0) {
+            pthread_cond_wait(&m->empty, &m->mutex);
+        }
+        item = m->buffer[m->out];
+        m->out = (m->out + 1) % BUFFER_SIZE;
+        m->count--;
+        pthread_cond_signal(&m->full);
+        pthread_mutex_unlock(&m->mutex);
+        return item;
+    }
+    
+    void init_monitor(Monitor *m) {
+        m->in = 0;
+        m->out = 0;
+        m->count = 0;
+        pthread_mutex_init(&m->mutex, NULL);
+        pthread_cond_init(&m->empty, NULL);
+        pthread_cond_init(&m->full, NULL);
+    }
+    
+    void destroy_monitor(Monitor *m) {
+        pthread_mutex_destroy(&m->mutex);
+        pthread_cond_destroy(&m->empty);
+        pthread_cond_destroy(&m->full);
+    }
+    
+    Monitor m;
+    
+    void *producer(void *arg) {
+        int i;
+        for (i = 0; ; i++) {
+            int item = i;
+            put(&m, item);
+            printf("Producer produced %d\n", item);
+        }
+    }
+    
+    void *consumer(void *arg) {
+        int item;
+        while (1) {
+            item = get(&m);
+            printf("Consumer consumed %d\n", item);
+        }
+    }
+    
+    int main() {
+        pthread_t prod, cons;
+        init_monitor(&m);
+        pthread_create(&prod, NULL, producer, NULL);
+        pthread_create(&cons, NULL, consumer, NULL);
+        pthread_join(prod, NULL);
+        pthread_join(cons, NULL);
+        destroy_monitor(&m);
+        return 0;
+    }
+\end{lstlisting}
+\end{solution}
+
+
+\end{document}

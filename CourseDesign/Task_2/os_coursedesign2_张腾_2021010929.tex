@@ -1,0 +1,227 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false,
+    sensitive=true,
+    morekeywords=[3]{web, sem_t}, keywordstyle=[3]\color{blue}
+    }
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design}
+    \Huge\textbf{Lab 2 : Web服务器多进程模型}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today               \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+
+\begin{problem}
+    使用fork函数，设计并实现WebServer以支持多进程并发处理众多客户端的请求。
+\end{problem}
+
+\begin{solution}
+
+    在\textbf{main()}函数末尾，死循环调用\textbf{web()}方法来处理所有监听到的访问。
+    循环体分为两部分，第一部分为判断是否accept请求，第二部分为对接受的请求进行响应。
+    对题目所给多线程案例，仅需将第二部分中的响应交给子线程处理，便可实现。
+
+\lstset{language=C}
+\begin{lstlisting}
+    ...
+/* fork child to process the client */
+for (hit = 1;; hit++) {
+    length = sizeof(cli_addr);
+    if ((socketfd = accept(listenfd, (struct sockaddr*)&cli_addr, &length)) < 0)
+        logger(ERROR, "system call", "accept", 0);
+
+    printf("hit:%d\n", hit);
+    pid_t pid = fork();
+    // process that link in child
+    if (pid == 0)   // child process
+    {
+        web(socketfd, hit); /* never returns */
+    }
+}
+    
+\end{lstlisting}
+\end{solution}
+\clearpage
+% 
+
+\section{题目2}
+
+\begin{problem}
+    使用信号量、共享内存等系统接口函数，来统计每个子进程的消耗时间以及所有子进程消耗时间之和。
+\end{problem}
+
+\begin{solution}
+
+    为使用信号量和共享内存，首先在全局环境声明信号量\textit{psem}，
+    并且提前声明参数指针\textit{memPtr}以便后续在多个函数中调用。
+
+\lstset{language=C}
+\begin{lstlisting}
+/* Semaphores */
+sem_t* psem;
+void* memPtr;
+\end{lstlisting}
+
+    定义函数\textbf{void* init\_semaphores()}，其作用为初始化信号量，并为memPtr分配内存空间。
+    在使用信号量之前，必须调用该函数以初始化，否则将无法使用共享内存并导致程序错误。
+
+    在\textbf{web()}函数的开头和结尾分别调用\textbf{gettimeofday()}函数得到时间戳，
+    由其差值便能计算出子进程的消耗时间。
+    通过信号量，在每一子进程结束并计算出其执行时间后，便可将其消耗的时间加到总时间计数中。
+    在子进程和主进程中分别打印出子进程执行时间和总时间技术，结果如Figure 2中所示。
+
+\lstset{language=C}
+\begin{lstlisting}
+    ...
+    gettimeofday(&end_time, NULL);
+    long long execution_time =
+        (end_time.tv_sec - start_time.tv_sec) * 1000000 + (end_time.tv_usec - start_time.tv_usec);
+
+    sem_wait(psem);
+    printf("\t\tChild count value: %lldmm\n", execution_time);
+    (*(long long*)memPtr) += execution_time;
+    sem_post(psem);
+\end{lstlisting}
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{res2.png}
+    \caption{Figure 2}
+\end{figure}
+
+\clearpage
+% 
+
+\section{题目3}
+
+\begin{problem}
+    使用http\_load来测试当前设计的多进程WebServer服务性能，根据测试结果来分析其比单进程Web服务性能提高的原因。
+    同时结合题目2，来分析当前多进程WebServer的性能瓶颈在何处？是否还能够继续提高此WebServer服务的性能？
+\end{problem}
+
+\begin{solution}
+
+    通过http\_load，在不同的并发量和规模下进行负载测试，可得到以下结论：
+    \begin{enumerate}
+        \item 在并发量与规模均较小的情况下，单进程Webserver与多进程Webserver近似无差异。
+        \item 在高并发与低规模或低并发与高规模情况下，多进程Webserver性能略优于单进程Webserver。
+        \item 在高并发高规模情况下，多进程Webserver性能远超单进程Webserver。
+    \end{enumerate}
+    
+    在Lab1中通过测试，可知\textbf{web()}函数中处理请求占据了绝大多数时间。
+    在单进程实现中，只有当前请求处理完毕之后才会接受下一个请求，而在等待的过程中其余的请求处于堵塞状态，这浪费了大量时间来进行等待。
+    在多进程实现中，只要请求被accept，就将其移交给子进程处理，继续接收下一个请求。这大大减少了并发请求之间的等待时间，因此在高并发规模下，Web服务器性能得到了显著的提高。
+
+    通过题目2，根据测试结果可得知在多进程实现中，每连接响应用户时间\textit{mesecs/connect}要劣于单进程实现。
+    由于多进程对于每一个请求都创建一个子进程处理响应，可推测多进程Webserver的主要瓶颈在于
+    创建进程产生的开销降低了Webserver的响应速度。
+    
+    由于创建或撤销进程时，系统都要为之分配或回收资源，如内存空间、I/O 设备等，需要较大的时空开销，
+    因此限制了并发程度的进一步提高。
+    为减少进程切换的开销，可考虑把进程作为资源分配单位和调度单位这两个属性分开处理。
+    即进程还是作为资源分配的基本单位，但是不作为调度的基本单位（很少调度或切换）。
+    把调度执行与切换的责任交给线程，即线程成为独立调度的基本单位。
+    线程比进程更容易（更快）创建，也更容易撤销。
+
+\end{solution}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{res_single.png}
+    \caption{单线程测试结果}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{res_multi1.png}
+    \caption{多线程测试结果}
+\end{figure}
+
+
+% \begin{thebibliography}{99}
+%     \bibitem{a}作者. \emph{文献}[M]. 地点:出版社,年份.
+%     \bibitem{b}作者. \emph{文献}[M]. 地点:出版社,年份.
+% \end{thebibliography}
+
+% \newpage
+
+\begin{appendices}
+    \renewcommand{\thesection}{\Alph{section}}
+    \section{附录:代码清单}
+
+    \lstinputlisting[
+        language = C
+    ]{./webserver.c}
+\end{appendices}
+
+\end{document}

@@ -1,0 +1,96 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,}
+
+\title{\textbf{Operating System Assignment 1}}
+\author{计科21-4 张腾 2021010929}
+\date{\today}
+\linespread{1.2}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{题目\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{解答. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\begin{document}
+
+\maketitle
+
+\begin{problem}
+    Using Amdahl’s Law, calculate the speedup gain of an application 
+    that has a 60 percent parallel component for (a) two processing 
+    cores and (b) four processing cores.
+
+\end{problem}
+
+    
+
+\begin{solution}
+    speedup <= 1/(S + (1 - S)/N)
+
+    \begin{enumerate}
+        \item[(a)] speedup <= 1/(0.4 + (1-0.4)/2) = 1.428
+        \item[(b)] speedup <= 1/(0.4 + (1-0.4)/4) = 1.81
+    \end{enumerate}
+
+\end{solution}
+
+
+\clearpage
+
+\begin{problem}
+    Consider the following code segment:
+    \begin{enumerate}
+        \item[(a)] How many unique processes are created?
+        \item[(b)] How many unique threads are created?
+    \end{enumerate}
+\end{problem}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{p2.png}
+    \caption{Figure 2}
+\end{figure}
+
+\begin{solution}
+    There are 5 child processes will be created.
+    But only child 1 and child 2 execute the \textbf{\textit{thread\_create\{\}}} block.
+    Hence, 2 unique threads will be created.
+\end{solution}
+
+ \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{ans2.png}
+    \caption{Figure 3}
+\end{figure}
+
+ \clearpage
+
+ \begin{problem}
+    The following program uses the Pthreads API. What would be the 
+    output from the program at LINE C and LINE P?
+ \end{problem}
+ 
+ \begin{figure}[htbp]
+     \centering
+     \includegraphics[scale=0.3]{p3.png}
+     \caption{Figure 4}
+ \end{figure}
+
+ \newpage
+
+ \begin{solution}
+    The output is:
+    \begin{center}
+        \textit{CHILD: value = 5    /* LINE C */} \\
+        \textit{PARENT: value = 0   /* LINE P */}
+    \end{center}
+
+    When new thread is created for child process, the \textit{\textbf{runner()}} function will
+    be called and set \textit{value} to 5.\par
+    After the child process terminated, the \textit{value} in parent process remains 0.
+
+ \end{solution}
+
+\end{document}

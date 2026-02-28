@@ -1,0 +1,412 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false } \renewcommand{\abstractname}{\Large\textbf{摘要}}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Experiment 1}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today           \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{Task}
+Write a program that implements the FIFO,   OPT,   LRU, and   CLOCK  
+page   replacement   algorithms    presented    in   Chapter   9.    First,
+generate    a   random    page-reference    string    where    page    numbers  
+range from 0 to   9.   Apply the random page-reference string to each  
+algorithm, and record   the number of page faults incurred by each  
+algorithm.    Implement    the   replacement    algorithms    so    that    the  
+number of page frames can vary from   1 to 7. Assume that demand  
+paging is used.
+
+\section{Algorithms}
+
+\subsection{FIFO}
+
+\subsubsection{Introduction}
+FIFO(first-in,first-out) memory first-in first-out queue is a traditional sequential execution method. 
+The first-entered instruction is completed and retired first, and then the second instruction is executed. 
+It is a first-in first-out data buffer.
+
+First Input First Output is an abbreviation of First In First Out Queue. 
+This is a traditional sequential execution method. 
+The first entered instruction is completed and retired first, and then the second instruction is executed.
+
+\subsubsection{Implementation}
+Because of the feature of FIFO, so it can use a scrolling array to Implement.
+\lstset{language=C}
+\begin{lstlisting}[caption={struct cache\_a\_t}]
+typedef struct cache_a_t
+{
+    int* table;   /* the cache table */
+    int top;      /* last item */
+    int size;     /* the current size */
+    int capacity; /* the capacity */
+} cache_a_t;
+\end{lstlisting}
+
+In this cache, use \textbf{top} to point the first-in entry in cache table.
+When cache miss and the cache is full, the top entry will replace by new page.
+\lstset{language=C}
+\begin{lstlisting} 
+    ...
+    // replace
+    printf("$[INFO]: Replace occurs.The new cache:\n");
+    if (cache->size == cache->capacity)   // cache full
+    {
+        cache->table[cache->top] = tar;
+        // update first pointer
+        cache->top = (cache->top + 1) % cache->capacity;
+    }
+    else
+    {
+        cache->table[cache->size++] = tar;
+    }
+    ...
+\end{lstlisting}
+
+\subsubsection{Result}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./fifo_res.png}
+\end{figure}
+
+
+\subsection{OPT}
+
+\subsubsection{Introduction}
+The theoretically optimal page replacement algorithm (also known as OPT, clairvoyant replacement algorithm, 
+or Bélády's optimal page replacement policy) is an algorithm that works as follows: when a page needs to be swapped in, 
+the operating system swaps out the page whose next use will occur farthest in the future. 
+
+\subsubsection{Implementation}
+
+Also use the struct \textbf{struct cache\_a\_t} to act cache.
+But vary to FIFO, OPT algorithm will find the optimal page in cache and replace it by new page.
+\lstset{language=C}
+\begin{lstlisting} 
+    ...
+    // replace
+    printf("$[INFO]: Replace occurs.The new cache:\n");
+    if (cache->size == cache->capacity)   // cache full
+    {
+        int rp = 0;
+        int max = 0;
+        // find the max not occur entry
+        for (int j = 0; j < cache->size; j++)
+        {
+            int cnt = 0;
+            for (int k = i + 1; k < rf_len; k++)
+            {
+                if (cache->table[j] == rf[k])
+                {
+                    cnt = k - i;
+                }
+            }
+
+            if (cnt == 0)   // not occur after, replace it
+            {
+                rp = j;
+                break;
+            }
+            else   //  have occur
+            {
+                // replace pointer that entry
+                if (cnt > max)
+                {
+                    max = cnt;
+                    rp = j;
+                }
+            }
+        }
+
+        // replace that entry
+        cache->table[rp] = tar;
+    }
+    ...
+\end{lstlisting}
+
+\subsubsection{Result}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./opt_res.png}
+\end{figure}
+
+\subsection{LRU}
+
+\subsubsection{Introduction}
+The least recently used (LRU) page replacement algorithm, though similar in name to NRU, 
+differs in the fact that LRU keeps track of page usage over a short period of time, 
+while NRU just looks at the usage in the last clock interval. 
+LRU works on the idea that pages that have been most heavily used in the past few instructions are most 
+likely to be used heavily in the next few instructions too. While LRU can provide near-optimal performance in theory 
+(almost as good as adaptive replacement cache), it is rather expensive to implement in practice. 
+There are a few implementation methods for this algorithm that try to reduce the cost yet keep as much of the performance as possible.
+
+\subsubsection{Implementation}
+
+LRU need a queue as the cache table to implement.
+Whenever user visit a page, the target page will join the end of the queue, means it last recently uses.
+So that, the head of queue is always the least recently used entry in cache.
+When cache miss and the cache is full, algorithm just need to pop the head of queue and add the new page at rare.
+
+\lstset{language=C}
+\begin{lstlisting} 
+typedef struct table_entry_t
+{
+    int key;
+    struct table_entry_t* next;
+} table_entry_t;
+
+typedef struct cache_l_t
+{
+    table_entry_t* head; /* the head of table */
+    table_entry_t* rare; /* the rare of table */
+    int size;            /* the current size */
+    int capacity;        /* the capacity */
+} cache_l_t;
+\end{lstlisting}
+
+\lstset{language=C}
+\begin{lstlisting} 
+    ...
+    // read cache
+    int tar = rf[i];
+    int incahce = 0;
+
+    table_entry_t* p = cache->head;
+    table_entry_t* q = NULL;
+    while (p)
+    {
+        if (p->key == tar)
+        {
+            incahce = 1;
+            // p not head, set p to rare
+            if (q != NULL)
+            {
+                q->next = p->next;
+                p->next = NULL;
+
+                cache->rare->next = p;
+                cache->rare = cache->rare->next;
+            }
+            else   // p is head
+            {
+                if (p->next != NULL)
+                {
+                    cache->head = p->next;
+                    p->next = NULL;
+
+                    cache->rare->next = p;
+                    cache->rare = cache->rare->next;
+                }
+            }
+            printf("$[INFO]: Hit:\n");
+            table_entry_t* p = cache->head;
+            for (int i = 0; i < cache->capacity; i++)
+            {
+                if (p == NULL)
+                {
+                    printf("N ");
+                    continue;
+                }
+
+                printf("%d ", p->key);
+                p = p->next;
+            }
+            printf("\n");
+
+            break;
+        }
+        q = p;
+        p = p->next;
+    }
+
+    if (incahce)   // hit
+    {
+        hit++;
+    }
+    else   // miss
+    {
+        miss++;
+        printf("$[INFO]: Replace occurs.The new cache:\n");
+        // replace
+        if (cache->size == cache->capacity)   // cache full
+        {
+            table_entry_t* newet = (table_entry_t*)malloc(sizeof(table_entry_t));
+            newet->key = tar;
+            newet->next = NULL;
+
+            table_entry_t* t = cache->head;
+            cache->head = cache->head->next;
+            free(t);
+            cache->rare->next = newet;
+            cache->rare = cache->rare->next;
+        }
+        else   // cache not full
+        {
+            table_entry_t* newet = (table_entry_t*)malloc(sizeof(table_entry_t));
+            newet->key = tar;
+            newet->next = NULL;
+            if (cache->head == NULL)
+            {
+                cache->head = newet;
+                cache->rare = newet;
+            }
+            else
+            {
+                cache->rare->next = newet;
+                cache->rare = cache->rare->next;
+            }
+            cache->size++;
+        }
+    }
+    ...
+\end{lstlisting}
+
+\subsubsection{Result}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./lru_res.png}
+\end{figure}
+
+\subsection{CLOCK}
+
+\subsubsection{Introduction}
+Clock is a more efficient version of FIFO than Second-chance because pages don't have to be constantly pushed to the back of the list, 
+but it performs the same general function as Second-Chance. 
+The clock algorithm keeps a circular list of pages in memory, 
+with the "hand" (iterator) pointing to the last examined page frame in the list. 
+When a page fault occurs and no empty frames exist, 
+then the R (referenced) bit is inspected at the hand's location. 
+If R is 0, the new page is put in place of the page the "hand" points to, 
+and the hand is advanced one position. Otherwise, the R bit is cleared, 
+then the clock hand is incremented and the process is repeated until a page is replaced.
+ This algorithm was first described in 1969 by Fernando J. Corbató.
+\subsubsection{Implementation}
+
+Using \textbf{struct cache\_c\_t} to track the reference of each table entry.
+When miss occure and cache full, replace the clock entry, and scan the whole array looply until find the next clock entry.
+
+\lstset{language=C}
+\begin{lstlisting} 
+typedef struct cache_c_t
+{
+    int* table;   /* the cache table */
+    int* ref;     /* the reference bit of table */
+    int clock;    /* clock */
+    int size;     /* the current size */
+    int capacity; /* the capacity */
+} cache_c_t;
+\end{lstlisting}
+
+
+\lstset{language=C}
+\begin{lstlisting} 
+    ...
+    // replace
+    printf("$[INFO]: Replace occurs.The new cache:\n");
+    if (cache->size == cache->capacity)   // cache full
+    {
+        cache->table[cache->clock] = tar;
+        cache->ref[cache->clock] = 1;
+        int c_flag = 1;
+        while (c_flag)
+        {
+            cache->clock = (cache->clock + 1) % cache->capacity;
+            if (cache->ref[cache->clock] == 0)
+            {
+                c_flag = 0;
+            }
+            else
+            {
+                cache->ref[cache->clock] = 0;
+            }
+        }
+    }
+    else
+    {
+        cache->table[cache->size++] = tar;
+    }
+    ...
+\end{lstlisting}
+
+\subsubsection{Result}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./clock_res.png}
+\end{figure}
+
+
+% \clearpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{Code List}
+%     这里是附录.
+% \end{appendices}
+
+\end{document}

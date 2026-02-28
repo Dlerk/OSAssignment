@@ -1,0 +1,364 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+\usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left, rulesepcolor=\color{red!20!green!20!blue!20}, escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm, frame=shadowbox, breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries, identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0}, commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false } \renewcommand{\abstractname}{\Large\textbf{摘要}}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Experiment 3}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929 \\
+        \textbf{Date:}      & \today               \\
+    \end{tabular}
+\end{table}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{Experiment Task}
+
+For this project, you will write a multithreaded program that implements the
+banker’s algorithm discussed in Section 7.5.3. Several customers request and
+release resources from the bank. The banker will grant a request only if it
+leaves the system in a safe state. A request that leaves the system in an
+unsafe state will be denied. This programming assignment combines three
+separate topics: (1) multithreading, (2) preventing race conditions, and (3)
+deadlock avoidance.
+
+\subsection{The Banker}
+The banker will consider requests from n customers for m resources types. as
+outlined in Section 7.5.3. The banker will keep track of the resources using
+the following data structures: \lstset{language=C}
+\begin{lstlisting} 
+/* these may be any values >= 0 */
+#define NUMBER_OF_CUSTOMERS 5
+#define NUMBER_OF_RESOURCES 3
+/* the available amount of each resource */
+int available[NUMBER_OF_RESOURCES];
+/*the maximum demand of each customer */
+int maximum[NUMBER_OF_CUSTOMERS][NUMBER_OF_RESOURCES];
+/* the amount currently allocated to each customer */
+int allocation[NUMBER_OF_CUSTOMERS][NUMBER_OF_RESOURCES];
+/* the remaining need of each customer */
+int need[NUMBER_OF_CUSTOMERS][NUMBER_OF_RESOURCES];
+\end{lstlisting}
+
+\subsection{The Customers}
+Create n customer threads that request and release resources from the bank. The
+customers will continually loop, requesting and then releasing random numbers
+of resources. The customers’ requests for resources will be bounded by their
+respective values in the need array. The banker will grant a request if it
+satisfies the safety algorithm outlined in Section 7.5.3.1. If a request does
+not leave the system in a safe state, the banker will deny it. Function
+prototypes for requesting and releasing resources are as follows:
+\lstset{language=C}
+\begin{lstlisting} 
+int request_resources(int customer_num, int request[]);
+int release_resources(int customer_num, int release[]);
+\end{lstlisting}
+
+These two functions should return 0 if successful (the request has been
+granted) and –1 if unsuccessful. Multiple threads (customers) will concurrently
+access shared data through these two functions. Therefore, access must be
+controlled through mutex locks to prevent race conditions. Both the Pthreads
+and Windows APIs provide mutex locks. The use of Pthreads mutex locks is
+covered in Section 5.9.4; mutex locks for Windows systems are described in the
+project entitled “Producer–Consumer Problem” at the end of Chapter 5.
+
+\subsection{Implementation}
+You should invoke your program by passing the number of resources of each type
+on the command line. For example, if there were three resource types, with ten
+instances of the first type, five of the second type, and seven of the third
+type, you would invoke your program follows: \lstset{language=C}
+\begin{lstlisting} 
+./a.out 10 5 7
+\end{lstlisting}
+The available array would be initialized to these values. You may initialize
+the maximum array (which holds the maximum demand of each customer) using any
+method you find convenient.
+
+\section{Banker’s Algorithm}
+
+Banker's algorithm is a resource allocation and deadlock avoidance algorithm
+developed by Edsger Dijkstra that tests for safety by simulating the allocation
+of predetermined maximum possible amounts of all resources, and then makes an
+"s-state" check to test for possible deadlock conditions for all other pending
+activities, before deciding whether allocation should be allowed to continue.
+
+The algorithm was developed in the design process for the THE operating system
+and originally described (in Dutch) in EWD108.[1] When a new process enters a
+system, it must declare the maximum number of instances of each resource type
+that it may ever claim; clearly, that number may not exceed the total number of
+resources in the system. Also, when a process gets all its requested resources
+it must return them in a finite amount of time.
+
+\subsection{Resources}
+For the Banker's algorithm to work, it needs to know three things:
+\begin{enumerate}
+    \item How much of each resource each process could possibly request ("MAX")
+    \item How much of each resource each process is currently holding ("ALLOCATED")
+    \item How much of each resource the system currently has available ("AVAILABLE")
+\end{enumerate}
+
+Resources may be allocated to a process only if the amount of resources
+requested is less than or equal to the amount available; otherwise, the process
+waits until resources are available.
+
+Some of the resources that are tracked in real systems are memory, semaphores
+and interface access.
+
+The Banker's algorithm derives its name from the fact that this algorithm could
+be used in a banking system to ensure that the bank does not run out of
+resources, because the bank would never allocate its money in such a way that
+it can no longer satisfy the needs of all its customers.[2] By using the
+Banker's algorithm, the bank ensures that when customers request money the bank
+never leaves a safe state. If the customer's request does not cause the bank to
+leave a safe state, the cash will be allocated, otherwise the customer must
+wait until some other customer deposits enough.
+
+Basic data structures to be maintained to implement the Banker's algorithm:
+
+Let \textit{n} be the number of processes in the system and \textit{m} be the
+number of resource types. Then we need the following data structures:
+\begin{enumerate}
+    \item Available: A vector of length m indicates the number of available resources of
+          each type. If Available[j] = k, there are k instances of resource type $R_j$
+          available.
+    \item Max: An $n×m$ matrix defines the maximum demand of each process. If Max[i,j] =
+          k, then Pi may request at most k instances of resource type $R_j$.
+    \item Allocation: An $n×m$ matrix defines the number of resources of each type
+          currently allocated to each process. If Allocation[i,j] = k, then process Pi is
+          currently allocated k instances of resource type Rj.
+    \item Need: An $n×m$ matrix indicates the remaining resource need of each process. If
+          Need[i,j] = k, then Pi may need k more instances of resource type $R_j$ to
+          complete the task.
+\end{enumerate}
+
+\section{Algorithm Implementation}
+
+There three key functions of banker's algorithm:
+\begin{enumerate}
+    \item safe\_check(): check the safe of current allocation operation
+    \item request\_resources(): request resouces for target customer
+    \item release\_resources(): release resouces for target customer
+\end{enumerate}
+
+\subsection{Safety Algorithm}
+safe\_check() can be described as follows:
+\begin{enumerate}
+    \item Let Work and Finish be vectors of length m and n, respectively. Initialize Work
+          = Available and Finish[i] = false for i = 0, 1, \dots, n − 1.
+    \item Find an index i such that both
+          \begin{enumerate}
+              \item Finish[i] == false
+              \item $Need_i$≤ Work
+          \end{enumerate}
+          if no such i exists, go to step 4.
+    \item Work = Work + $Allocation_i$ Finish[i] = true Go to step 2.
+    \item If Finish[i] == true for all i, then the system is in a safe state.
+\end{enumerate}
+
+It is clearly that the step 3 is in the inner of the step 2, and forming a
+loop. And it will repeat scaning all processes until it can not finish a new
+process. Notice that, only all resouces can be allocate to a request, the
+process can be accepted. So that is: \lstset{language=C}
+\begin{lstlisting} 
+...
+int accept;
+for (int i = 0; i < NUMBER_OF_CUSTOMERS; i++)
+{
+    accept = 0;
+    for (int j = 0; j < NUMBER_OF_RESOURCES; j++)
+    {
+        if (finish[i] == False && need[i][j] <= work[j])
+        {
+            /* step 3 */
+            accept++;
+            // if all resources can allocate, accept this process
+            if (accept == NUMBER_OF_RESOURCES)
+            {
+                for (int k = 0; k < NUMBER_OF_CUSTOMERS; k++)
+                {
+                    work[k] += allocation[i][k];
+                }
+                finish[i] = True;
+                // refind from process-0
+                i = 0;
+            }
+        }
+    }
+}
+...
+\end{lstlisting}
+
+At the last, check the finish state of all process: \lstset{language=C}
+\begin{lstlisting} 
+...
+/* step 4 */
+for (int i = 0; i < NUMBER_OF_CUSTOMERS; i++)
+{
+    if (finish[i] == False)
+    {
+        return NOT_SAFE;
+    }
+}
+...
+\end{lstlisting}
+
+\subsection{Resource-Request Algorithm}
+Following actions are taken in request\_resources():
+\begin{enumerate}
+    \item If $Request_i≤Need_i$, go to step 2. Otherwise, raise an error condition, since
+          the process has exceeded its maximum claim.
+    \item If $Request_i≤Available$, go to step 3. Otherwise, Pimust wait, since the
+          resources are not available.
+    \item Have the system pretend to have allocated the requested resources to process
+          Piby modifying the state as follows:
+          \begin{center}
+              \textbf{$Available = Available–Request_i$}\\
+              \textbf{$Allocation_i= Allocation_i+ Request_i$}\\
+              \textbf{$Need_i= Need_i–Request_i$}
+          \end{center}
+          If the resulting resource-allocation state is safe, the transaction is com-
+          pleted, and process $P_i$ is allocated its resources. However, if the new state
+          is unsafe, then $P_i$ must wait for $Request_i$, and the old resource-allocation
+          state is restored.
+\end{enumerate}
+
+In the step 1 and step 2, the algorithm check the prerequisite:
+
+\lstset{language=C}
+\begin{lstlisting} 
+/* step 1 */
+for (int i = 0; i < NUMBER_OF_RESOURCES; i++)
+{
+    if (request[i] > need[customer_num][i])
+    {
+        return OUT_OF_NEEDED;
+    }
+}
+
+/* step 2 */
+for (int i = 0; i < NUMBER_OF_RESOURCES; i++)
+{
+    if (request[i] > available[i])
+    {
+        return NO_AVAILABLE_RESOURCES;
+    }
+}
+\end{lstlisting}
+
+After that, try to allocate the resources to the request, and check the new allocation schame safety.
+
+\lstset{language=C}
+\begin{lstlisting} 
+/* allocate resources */
+for (int i = 0; i < NUMBER_OF_RESOURCES; i++)
+{
+    available[i] -= request[i];
+    allocation[customer_num][i] += request[i];
+    need[customer_num][i] -= request[i];
+}
+
+/* check safe */
+if (safe_check() == NOT_SAFE)
+{
+    for (int i = 0; i < NUMBER_OF_RESOURCES; i++)
+    {
+        available[i] += request[i];
+        allocation[customer_num][i] -= request[i];
+        need[customer_num][i] += request[i];
+    }
+    return NOT_SAFE;
+}
+\end{lstlisting}
+
+\subsection{Release Algorithm}
+
+release\_resources() is just need to release the resouces to free.
+
+\lstset{language=C}
+\begin{lstlisting} 
+for (int i = 0; i < NUMBER_OF_RESOURCES; i++)
+{
+    available[i] += release[i];
+    allocation[customer_num][i] -= release[i];
+    need[customer_num][i] += release[i];
+    // check the number of resources held
+    if (allocation[customer_num][i] < 0)
+    {
+        // not have so many resources, backtrack
+        for (int j = 0; j < i; j++)
+        {
+            available[j] -= release[j];
+            allocation[customer_num][j] += release[j];
+            need[customer_num][j] -= release[j];
+        }
+        return CANNOT_RELEASE_EXCESS_RESOURCES;
+    }
+}
+\end{lstlisting}
+
+\section{Conclusion}
+
+Checking the algorithm by hand, the result is in the Figure \textit{Result}.
+We can see that the Banker’s Algorithm can avoid the deadlock situation occurs.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{./res.png}
+    \caption{Result}
+\end{figure}
+
+\newpage
+
+\begin{thebibliography}{99}
+    \bibitem{a}Wikipedia. \emph{Banker's algorithm}[EB/OL]. (2023-11-18)[2023-11-26]. https://en.wikipedia.org/wiki/Banker\%27s\_algorithm.
+\end{thebibliography}
+
+\end{document}

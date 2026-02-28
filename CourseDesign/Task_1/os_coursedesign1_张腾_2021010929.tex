@@ -1,0 +1,393 @@
+\documentclass[12pt, a4paper, oneside]{ctexart}
+% \usepackage[backend=bibtex]{biblatex}
+\usepackage{amsmath, amsthm, amssymb, bm, color,
+    xcolor, framed, graphicx, hyperref, mathrsfs,
+    float, geometry, calc, mathtools,titlesec,appendix,
+    listings, ctex, CJK}
+
+\linespread{1.2}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{example}[theorem]{例}
+\newtheorem{proposition}[theorem]{命题}
+\renewcommand{\abstractname}{\Large\textbf{摘要}}
+\definecolor{shadecolor}{RGB}{241, 241, 255}
+\newcounter{problemname}
+\newenvironment{problem}{\begin{shaded}\stepcounter{problemname}\par\noindent\textbf{Problem\arabic{problemname}. }}{\end{shaded}\par}
+\newenvironment{solution}{\par\noindent\textbf{Solution. }}{\par}
+\newenvironment{note}{\par\noindent\textbf{题目\arabic{problemname}的注记. }}{\par}
+
+\lstset{
+    basicstyle=\ttfamily,
+    %行号
+    numbers=left,
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    escapeinside=``,
+    xleftmargin=0.5em,xrightmargin=0.5em, aboveskip=1em,
+    %背景框
+    framexleftmargin=1.5mm,
+    frame=shadowbox,
+    breaklines=true,
+    %背景色
+    backgroundcolor=\color[RGB]{245,245,244},
+    %样式
+    keywordstyle=\color{blue}\bfseries,
+    identifierstyle=\bf,
+    numberstyle=\color[RGB]{0,0,0},
+    commentstyle=\it\color[RGB]{80, 116, 62},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    %显示空格
+    showstringspaces=false
+}
+\definecolor{makefilegray}{rgb}{0.7,0.7,0.7}
+\lstdefinestyle{makefile}{
+  language=make,
+  basicstyle=\ttfamily,
+  keywordstyle=\color{blue},
+  commentstyle=\color{makefilegray},
+  stringstyle=\color{green},
+  numbers=left,
+  numberstyle=\small\color{makefilegray},
+  showstringspaces=false,
+  morekeywords={ifeq,endif,ifdef,ifndef,include,define,export},
+  captionpos=b,
+  frame=single
+}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{logo.png}
+\end{figure}
+
+\begin{center}
+    \Huge\textbf{Operating System Course Design} 
+    \textbf{Lab 1 : Web 服务器初步实现}
+\end{center}
+\vspace*{\fill}
+
+\begin{table}[b]
+    \centering
+    \large
+    \begin{tabular}{ll}
+        \textbf{Submitter:} & 计科21-4 张腾 2021010929    \\
+        \textbf{Date:} & \today \\
+    \end{tabular}
+\end{table}
+
+% \newpage
+
+% \thispagestyle{empty}
+% \begin{abstract}
+%     这里是摘要.
+%     \par\textbf{关键词：}这里是关键词; 这里是关键词.
+% \end{abstract}
+
+\newpage
+\pagenumbering{Roman}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+\pagenumbering{arabic}
+
+\section{题目1}
+\begin{problem}
+    创建 makefile 文件，将 1.3 节中的 webserver.c 代码进行编译为 webserver 可执行程序。
+\end{problem}
+
+\begin{solution}
+    编写Makefile文件，随后执行make，即可得到可执行文件\textit{webserver}.
+    \begin{lstlisting}[style=makefile]
+        # Makefile for webserver.c
+        # Compiler and flags
+        CC = gcc
+        CFLAGS = -Wall
+
+        # Source file
+        SRC = webserver.c
+
+        # Target executable
+        TARGET = webserver
+
+        # Default target
+        all: $(TARGET)
+
+        # Compile the source file to generate the target executable
+        $(TARGET): $(SRC)
+        $(CC) $(CFLAGS) -o $@ $<
+
+        # Clean up generated files
+        clean:
+            rm -f $(TARGET)
+
+        # Run the server with a specific port and directory
+        run: $(TARGET)
+            ./$(TARGET) <port> <directory>
+    \end{lstlisting}
+\end{solution}
+
+\clearpage
+
+\section{题目2}
+\begin{problem}
+    在指定目录内准备好 html 文件，以及这些文件中链接的图片。
+    例如，在/home/web 目录下有 index.html 文件和图像文件 favicon.ico、example.jpg，
+    其代码如下所示。
+\lstset{language=HTML}
+\begin{lstlisting} 
+    <html> 
+    <head> 
+      <link rel="shortcut icon" href="favicon.ico"  type="image/x-icon"/> 
+     <title>The example web</title> 
+    </head> 
+    <body> 
+     <H1>webserver test page</H1> 
+     <p> 
+        Not pretty but it should prove that webserver works :-) 
+      <p> 
+     <IMG SRC="example.jpg"> 
+    </body> 
+  </html>
+\end{lstlisting}
+    首先启动 webserver 程序， 例如，“webserver 8088 /home/web”命令将服务器的侦听
+    端口设置为 8088，检索文件的根路径为“/home/web”。
+    然后，在浏览器中输入“http://127.0.0.1:8088/index.html”，观察浏览器中是否能够正常显示网页。
+    在目录中查找webserver.log 文件，将其打开观察日志信息。 
+
+    请解释为什么在浏览器中仅请求一次网页，而实际上 webserver 接收了很多次从浏览器发出的文件请求？ 
+    
+    请查阅相关文献，说明浏览器请求网页文件时，为加快 html 网页显示的速度，都采用了什么样的技术？
+\end{problem}
+
+\begin{solution}
+    在使用浏览器访问网址时，浏览器会向wbeserver发送一个HTTP请求，获取网页的HTML文档。
+    在该网页的HTML文档中，可能包含了其他资源的引用，如图片、视频、脚本、样式表等。
+    而这些资源通常存储在服务器上，因此浏览器需要在对webserver发送请求来获取这些引用资源，以便完整展示网页。
+
+    浏览器请求网页时，为加快HTML网页显示速度，可能采用以下技术：
+    \begin{enumerate}
+        \item 页面精简：去掉 html 页面不必要的空格、注释，尽量将 script 和 css 写在外部文件中。这样可以减少页面的大小，提高加载速度。
+        \item 减少文件数量：减少页面上引用的文件数量可以减少 HTTP 连接数，从而节省网络资源和时间。
+        \item 启用 QUIC 协议：QUIC 是一种基于 UDP 的传输协议，具有 SPDY 的所有优点，同时还可以实现 0-RTT 连接、减少丢包、前向纠错、自适应拥塞控制等功能。对于支持这个协议的站点，访问速度会大幅度提升。
+        \item 加速 GPU 渲染：利用 GPU 的性能优势，使用 GPU 来渲染网页，减少 CPU 资源的消耗，提高渲染效率。
+        \item 优化主线程：浏览器的主线程负责执行 JavaScript、计算样式、布局、绘制等任务，如果主线程被阻塞，会导致页面卡顿或无响应。因此，应该尽量减少主线程的责任，避免执行耗时的操作，使用 Web Worker 或者 Service Worker 来处理后台任务。
+    \end{enumerate}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{task1_1.png}
+    \caption{Webserver访问结果}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.45\linewidth]{task1_2.png}
+    \caption{webserver.log}
+\end{figure}
+
+\end{solution}
+
+\clearpage
+
+\section{题目3}
+\begin{problem}
+    修改 webserver.c 文件中 logger 函数源代码，使得日志文件中每行信息的起始部分均有时间信息，以表示这行信息被写入的时间。
+\end{problem}
+
+\begin{solution}
+    为了使得webserver.log中每行信息的起始部分均有时间信息，我们需要完成两个工作。
+    
+    第一，获取当前的时间信息。通过标准C的\textbf{\textit{ctime}}库，我们可以通过\textbf{\textit{time()}}和\textbf{\textit{ctime()}}
+    来获取当前的系统时间并将其转为字符串。
+
+    第二，将当前时间信息输出到webserver.log中。通过观察\textbf{\textit{logger()}}函数，我们很容易得出该函数通过识别信息等级后，
+    调用\textbf{\textit{sprintf()}}函数将日志信息输出到webserver,log文件中。因此，我们只需要在\textbf{\textit{sprintf()}}
+    输出信息的一开始输出在上一步中我们的获得的当前系统时间即可。
+
+\lstset{language=C}
+\begin{lstlisting}[caption={修改后的logger()函数}]
+    void logger(int type, char *s1, char *s2, int socket_fd) {
+        int fd;
+        char logbuffer[BUFSIZE * 2];
+
+        // 这里获取当前系统时间
+        time_t timep;  
+        time(&timep); // get current time
+    
+        /* Depending on the message type, either store the message in the logbuffer or send it directly through the socket channel to the client */
+        switch (type) {
+            case ERROR:
+                (void)sprintf(logbuffer, "ERROR: %s:%s Errno=%d exiting pid=%d", s1, s2, errno, getpid());
+                break;
+            case FORBIDDEN:
+                (void)write(socket_fd, "HTTP/1.1 403 Forbidden\nContent-Length: 185\nConnection: close\nContent-Type: text/html\n\n<html><head>\n<title>403 Forbidden</title>\n</head><body>\n<h1>Forbidden</h1>\n The requested URL, file type or operation is not allowed on this simple static file webserver.\n</body></html>\n", 271);
+                (void)sprintf(logbuffer, "FORBIDDEN: %s:%s", s1, s2);
+                break;
+            case NOTFOUND:
+                (void)write(socket_fd, "HTTP/1.1 404 Not Found\nContent-Length: 136\nConnection: close\nContent-Type: text/html\n\n<html><head>\n<title>404 Not Found</title>\n</head><body>\n<h1>Not Found</h1>\nThe requested URL was not found on this server.\n</body></html>\n", 224);
+                (void)sprintf(logbuffer, "NOT FOUND: %s:%s", s1, s2);
+                break;
+            case LOG:
+                // 在这里，输出时间字符串
+                (void)sprintf(logbuffer, "%s INFO: %s:%s:%d", ctime(&timep), s1, s2, socket_fd);
+                break;
+        }
+    
+        /* Store the messages from the logbuffer into the webserver.log file */
+        if ((fd = open("webserver.log", O_CREAT | O_WRONLY | O_APPEND, 0644) >= 0)) {
+            (void)write(fd, logbuffer, strlen(logbuffer));
+            (void)write(fd, "\n", 1);
+            (void)close(fd);
+        }
+    }
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{task1_3.png}
+    \caption{带时间信息的日志}
+\end{figure}
+
+\end{solution}
+
+\clearpage
+
+\section{题目4}
+\begin{problem}
+    在浏览器中多次快速点击刷新按钮后，为什么浏览器要隔很长一段时间才开始显示页面？
+    请结合日志文件中的信息来分析具体原因。
+\end{problem}
+
+\begin{solution}
+    从图4中可得，即便快速刷新，各个请求处理仍存在延迟。
+    由此可得，当浏览器重复发送请求，而上一个请求还未执行完时，该请求会在等待上一次请求的响应之后才被服务器处理。
+    而对于每次请求，浏览器会重新加载页面的所有资源，包括图片、样式、脚本等，消耗更多的时间和流量。
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.4\linewidth]{task1_4.png}
+        \caption{快速刷新后log}
+    \end{figure}
+\end{solution}
+
+\clearpage
+
+\section{题目5}
+\begin{problem}
+    使用 http\_load 工具对此 webserver 程序进行性能测试，并记录其返回的各种参数数据。
+    同时在服务器端，使用 vmstat、iostat 和 iotop 等工具收集 webserver 运行时系统的各种数据，
+    并对 webserver 进行分析，结合它的代码说明其对系统所带来的各种消耗。
+\end{problem}
+
+\begin{solution}
+    
+     使用http\_load工具，以每秒百万级并发访问10秒，得到以下数据。
+     从收集数据可得知，在高并发下，服务器主要负载在于wrqm/s，磁盘读写较少，system的in和cs略有波动。
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{http_load.png}
+        \caption{vmstat}
+    \end{figure}
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{iotop.png}
+        \caption{iotop}
+    \end{figure}
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{vmstat.png}
+        \caption{vmstat}
+    \end{figure}
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{iostat.png}
+        \caption{instat}
+    \end{figure}
+
+\end{solution}
+
+\clearpage
+
+\section{题目6}
+\begin{problem}
+    在 server.c 中增加相关计时函数，分析一下程序的哪个部分最耗时？
+    使用 perf工具来跟踪 webserver 程序，根据其运行报告进行程序性能分析，
+    请指出 webserver 中比较耗费时间的函数有哪些？
+\end{problem}
+
+\begin{solution}
+    根据功能，将原程序划分为下列模块：
+    \begin{enumerate}
+        \item main(): \begin{enumerate}
+                        \item  参数解析
+                        \item 建立socket监听
+                    \end{enumerate}
+        \item web():    \begin{enumerate}
+                            \item 读取客户端请求
+                            \item 检查HTTP类型
+                            \item 检查支持文件类型
+                            \item 读取并返回文件内容
+                    \end{enumerate}
+        \item logger(): 日志输出
+    \end{enumerate}
+
+    通过在每个模块开始和结束部分分别调用\textbf{\textit{sys/time}}库中的\textbf{\textit{gettimeofday()}}函数，
+    通过其差值便可计算出该模块的执行时间。
+    
+    经测试，读取并返回文件内容部分消耗了最长的执行时间，花费1000000ms上下，开销极大。
+    其次是读取客户端请求部分，花费2000ms左右。
+    排名第三的是，检查支持文件类型部分，平均花费200ms左右。
+
+    通过perf record和report可得，cpu大多的的时间都在\_mpn\_lshift函数中被消耗。
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{task1_6.png}
+        \caption{执行时间}
+    \end{figure}
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=\linewidth]{perf.png}
+        \caption{perf}
+    \end{figure}
+\end{solution}
+
+\clearpage
+
+\section{题目7}
+\begin{problem}
+    根据题目 5 和题目 6 的结论，能否指出 webserver 性能低下的原因？并给出相应的解决方法。
+\end{problem}
+
+\begin{solution}
+    在实验所给webserver代码中，大量的执行时间用于读取文件和读取客户端请求内容，导致其他方法必须等待IO任务执行完毕。
+
+    解决方案是优化\textit{\textbf{web()}}函数中读取客户端请求信息的方法，减少任务处理时间，
+    同时可以考虑多线程处理，将不同的任务分发到不同线程，减少多个请求之间的相互等待延迟。
+\end{solution}
+
+
+% \begin{thebibliography}{99}
+%     \bibitem{a}作者. \emph{文献}[M]. 地点:出版社,年份.
+%     \bibitem{b}作者. \emph{文献}[M]. 地点:出版社,年份.
+% \end{thebibliography}
+
+% \newpage
+
+% \begin{appendices}
+%     \renewcommand{\thesection}{\Alph{section}}
+%     \section{附录标题}
+%     这里是附录.
+% \end{appendices}
+
+\end{document}
